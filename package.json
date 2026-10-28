@@ -1,0 +1,9 @@
+{
+  "name": "chatgpt-usage-widget",
+  "private": true,
+  "description": "A small Windows companion widget for ChatGPT Work and Codex weekly usage.",
+  "scripts": {
+    "test": "node tests/usage-chart.test.cjs",
+    "test:placement": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests/placement.test.ps1"
+  }
+}

@@ -1,0 +1,16 @@
+const assert=require('node:assert/strict');
+const {chartFor}=require('../usage-chart.cjs');
+const W=604800,end=2000000000,now=end-W/2;
+const quota={resetsAt:end,usedPercent:40};
+let c=chartFor([{at:now-60,resetsAt:end+1,usedPercent:39}],quota,now);
+assert.equal(c.baselineKind,'equal_budget');assert.equal(c.baselineNow,50);
+assert.equal(c.actual.at(-1).usedPercent,40);assert.equal(c.actual[0].usedPercent,39);
+const previous=[];
+for(let i=0;i<=100;i++)previous.push({at:end-2*W+i*W/100,resetsAt:end-W,usedPercent:i*.8});
+c=chartFor(previous,quota,now);
+assert.equal(c.baselineKind,'historical_average');assert.equal(c.baselineNow,40);
+assert.equal(c.baselineSampleCount,1);
+c=chartFor(previous.slice(0,20),quota,now);
+assert.equal(c.baselineKind,'equal_budget');
+c=chartFor(previous,quota,end+1);assert(c.actual.every(s=>s.at<=end+1));
+console.log('Chart checks passed: reset jitter, real observations, historical average, incomplete-week fallback');

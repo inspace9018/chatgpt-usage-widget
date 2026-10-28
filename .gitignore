@@ -1,0 +1,15 @@
+# Local account usage and window preferences
+/usage-state.json*
+/usage-history.json*
+/widget-settings.json*
+
+# Local previews can contain real account usage. Publish only docs/demo-*.png.
+/preview*.png
+/*.log
+/*.tmp
+/work/
+/node_modules/
+.env
+.env.*
+Thumbs.db
+.DS_Store
