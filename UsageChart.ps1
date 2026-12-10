@@ -23,8 +23,11 @@ function Add-ChartSteps($rows,$chart,$color,[double]$thickness,[bool]$baseline=$
 }
 function Update-UsageChart($state) {
   $chart=$state.chart
-  if(-not $chart -or $script:lastChartVersion -eq $state.updatedAt){return}
-  $script:lastChartVersion=$state.updatedAt
+  if(-not $chart){return}
+  $isStale=($state.status -ne 'ok' -or ([DateTimeOffset]::UtcNow-[DateTimeOffset]::Parse($state.updatedAt)).TotalSeconds -gt 150)
+  $version=[string]$state.updatedAt+'|'+$isStale
+  if($script:lastChartVersion -eq $version){return}
+  $script:lastChartVersion=$version
   $canvas=$script:controls.UsageChart;$canvas.Children.Clear()
   $purple='#A67DF2';$gray='#9F9F9F'
   foreach($value in @(0,50,100)) {
@@ -43,7 +46,8 @@ function Update-UsageChart($state) {
   $dot=[Windows.Shapes.Ellipse]::new();$dot.Width=7;$dot.Height=7;$dot.Fill=$purple;$dot.Stroke='#212121';$dot.StrokeThickness=1.5
   [Windows.Controls.Canvas]::SetLeft($dot,$nowX-3.5);[Windows.Controls.Canvas]::SetTop($dot,$nowY-3.5)
   [void]$canvas.Children.Add($dot)
-  Add-ChartLabel '현재' ([Math]::Min(405.0,[Math]::Max(34.0,$nowX-10))) 1 '#DFDFDF' 10
+  $markerLabel=if($isStale){'마지막 조회'}else{'현재'}
+  Add-ChartLabel $markerLabel ([Math]::Min(385.0,[Math]::Max(34.0,$nowX-10))) 1 '#DFDFDF' 10
   $labelX=[Math]::Min(389.0,$nowX+7)
   Add-ChartLabel ('{0:0.#}%' -f $actual) $labelX ([Math]::Max(15.0,$nowY-18)) $purple 11
   $kst=[TimeZoneInfo]::FindSystemTimeZoneById('Korea Standard Time')
@@ -56,7 +60,8 @@ function Update-UsageChart($state) {
   $script:controls.ChartNote.Text=$chart.note
   $script:controls.ChartNote.ToolTip='현재선: 이 PC에서 관측한 실제 주간 사용률. 기준선: '+$chart.note
   $difference=[double]$chart.differencePp
-  if([Math]::Abs($difference) -lt .1){$script:controls.Comparison.Text='기준과 비슷하게 사용 중'}
+  if($isStale){$script:controls.Comparison.Text='마지막 조회 기준 · 재연결 중'}
+  elseif([Math]::Abs($difference) -lt .1){$script:controls.Comparison.Text='기준과 비슷하게 사용 중'}
   elseif($difference -gt 0){$script:controls.Comparison.Text=('기준보다 {0:0.#}%p 더 사용' -f $difference)}
   else{$script:controls.Comparison.Text=('기준보다 {0:0.#}%p 덜 사용' -f -$difference)}
 }

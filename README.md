@@ -24,7 +24,19 @@ VBScript 실행을 지원하지 않는 환경에서는 저장소 폴더에서 �
 powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File .\UsageWidget.ps1
 ```
 
-별도 npm 패키지 설치나 API 키는 필요하지 않습니다. 자동 시작은 설정하지 않습니다.
+별도 npm 패키지 설치나 API 키는 필요하지 않습니다.
+
+## 앱과 함께 자동 실행
+
+저장소 폴더에서 다음 명령을 한 번 실행합니다.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install-Autostart.ps1
+```
+
+Windows 로그인 시 감지 프로그램이 조용히 실행됩니다. ChatGPT/Codex 창이 열리면 3초 이내에 위젯 실행을 시작하며, 위젯이 이미 있으면 중복 실행하지 않습니다. 위젯을 X로 닫으면 같은 앱 창에서는 다시 켜지 않으며, 앱 창을 새로 열 때 다시 실행합니다.
+
+자동 실행을 해제하려면 같은 명령에 `-Uninstall`을 붙입니다. 감지 프로그램과 시작프로그램 바로가기를 제거하며 현재 열린 위젯은 유지합니다. 폴더를 옮겼다면 새 위치에서 설치 명령을 다시 실행하세요.
 
 ## 표시와 이동
 
@@ -51,8 +63,11 @@ powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File .\UsageWidget.ps1
 - `usage-state.json`: 최근 한도와 그래프 데이터
 - `usage-history.json`: 최근 최대 8주의 사용률 관측값
 - `widget-settings.json`: 붙일 가장자리와 상대 위치
+- `autostart-paths.json`: 자동 실행 시 사용할 로컬 실행 파일 경로
 
 위젯은 인증 토큰이나 대화 내용을 이 폴더에 저장하지 않습니다. 기존 Codex 로그인 상태를 사용합니다. 계정이 주간 한도를 제공하지 않으면 표시할 수 없으며, CLI 버전에 따른 프로토콜 차이로 조정이 필요할 수 있습니다.
+
+데스크톱 앱 업데이트로 실행 파일 경로가 바뀌면 새 설치 경로를 자동으로 찾습니다. 파일을 찾지 못하거나 연결이 끊기면 10초 뒤 다시 시도하며, 갱신 프로그램이 종료된 경우 위젯이 다시 실행합니다. 연결 중단 시 그래프는 ‘마지막 조회’로 표시합니다.
 
 ## 개발과 확인
 

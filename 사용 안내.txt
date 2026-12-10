@@ -24,8 +24,12 @@ ChatGPT / Codex의 소유 창으로 연결해 같은 창 레이어를 따릅니�
 작은 앱 창에서는 호버 그래프를 비율에 맞춰 축소합니다. 호버 중에는 배경과 테두리를 표시합니다.
 앱 창을 여러 개 쓰는 경우 마지막으로 활성화한 ChatGPT/Codex 창을 따라갑니다.
 가장자리와 상대 위치는 다음 실행 때 복원됩니다.
-위젯을 닫았거나 Windows를 다시 시작하면 Start-UsageWidget.vbs를 다시 실행하세요.
-Windows 자동 시작, 앱 설치 파일, 앱 설정은 수정하지 않습니다.
+수동 실행은 Start-UsageWidget.vbs를 사용합니다.
+앱과 함께 자동 실행하려면 Install-Autostart.ps1을 실행합니다.
+현재 사용자 시작프로그램에 감지 프로그램을 등록하고, ChatGPT/Codex 창이 열리면 위젯을 실행합니다.
+기존 위젯은 중복 실행하지 않습니다. X로 닫으면 같은 앱 창에서는 다시 열지 않습니다.
+자동 실행 해제: powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install-Autostart.ps1 -Uninstall
+앱 설치 파일과 앱 설정은 수정하지 않습니다.
 
 평소 사용량은 비교 가능한 이전 주기의 같은 경과 시점 평균입니다(최근 최대 4주).
 주기의 시작 4% 이내와 끝 95% 이후 기록이 모두 있고, 큰 한도 감소가 없는 주기만 사용합니다.

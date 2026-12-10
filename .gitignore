@@ -2,6 +2,7 @@
 /usage-state.json*
 /usage-history.json*
 /widget-settings.json*
+/autostart-paths.json*
 
 # Local previews can contain real account usage. Publish only docs/demo-*.png.
 /preview*.png

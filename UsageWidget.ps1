@@ -373,16 +373,24 @@ if ($Preview) {
   }
   exit
 }
-try {
-  $node=(Get-Command node.exe -ErrorAction Stop).Source
-  $info=[Diagnostics.ProcessStartInfo]::new()
-  $info.FileName=$node; $info.Arguments='"'+(Join-Path $root 'usage-reader.cjs')+'"'
-  $info.WorkingDirectory=$root; $info.UseShellExecute=$false; $info.CreateNoWindow=$true; $info.RedirectStandardInput=$true
-  $script:worker=[Diagnostics.Process]::Start($info)
-} catch { $script:controls.Status.Text='Node.js 연결을 확인하세요.' }
+$script:workerRetryAt=[DateTime]::MinValue
+function Ensure-UsageWorker {
+  if($script:worker -and -not $script:worker.HasExited){return}
+  if([DateTime]::UtcNow -lt $script:workerRetryAt){return}
+  if($script:worker){$script:worker.Dispose();$script:worker=$null}
+  $script:workerRetryAt=[DateTime]::UtcNow.AddSeconds(10)
+  try {
+    $node=(Get-Command node.exe -ErrorAction Stop).Source
+    $info=[Diagnostics.ProcessStartInfo]::new()
+    $info.FileName=$node; $info.Arguments='"'+(Join-Path $root 'usage-reader.cjs')+'"'
+    $info.WorkingDirectory=$root; $info.UseShellExecute=$false; $info.CreateNoWindow=$true; $info.RedirectStandardInput=$true
+    $script:worker=[Diagnostics.Process]::Start($info)
+  } catch { $script:controls.Status.Text='사용량 갱신 프로그램을 다시 연결하고 있습니다.' }
+}
+Ensure-UsageWorker
 $timer=[Windows.Threading.DispatcherTimer]::new()
 $timer.Interval=[TimeSpan]::FromSeconds(1)
-$timer.Add_Tick({ Update-Usage })
+$timer.Add_Tick({ Ensure-UsageWorker; Update-Usage })
 $placementTimer=[Windows.Threading.DispatcherTimer]::new()
 $placementTimer.Interval=[TimeSpan]::FromMilliseconds(100)
 $placementTimer.Add_Tick({ Update-Owner })
