@@ -8,7 +8,8 @@ const {chartFor}=require('./usage-chart.cjs');
 const {resolveCodexExecutable}=require('./codex-runtime.cjs');
 
 function createReader(options={}) {
-  const root=options.root||__dirname;
+  const root=options.root||process.env.CHATGPT_USAGE_WIDGET_DATA_DIR||__dirname;
+  if(!options.writeState)fs.mkdirSync(root,{recursive:true});
   const statePath=path.join(root,'usage-state.json'),historyPath=path.join(root,'usage-history.json');
   const now=options.now||Date.now;
   const timers=options.timers||{setTimeout,clearTimeout,setInterval,clearInterval};

@@ -1,6 +1,6 @@
 # ChatGPT Usage Widget
 
-ChatGPT Work와 Codex의 주간 사용량을 작게 띄워두는 Windows 위젯입니다. 평소에는 막대와 초기화까지 남은 시간만 보이고, 마우스를 올리면 사용 흐름 그래프가 열립니다.
+ChatGPT Work와 Codex의 주간 사용량을 작게 띄워두는 Windows·macOS 위젯입니다. 평소에는 막대와 초기화까지 남은 시간만 보이고, 마우스를 올리면 사용 흐름 그래프가 열립니다.
 
 일반 ChatGPT 대화 전체의 메시지 사용량을 집계하는 기능은 없습니다. Codex CLI에 로그인한 계정이 제공하는 주간 한도를 읽는 비공식 개인용 도구입니다.
 
@@ -10,7 +10,21 @@ ChatGPT Work와 Codex의 주간 사용량을 작게 띄워두는 Windows 위젯�
 
 위 이미지는 데모 데이터입니다.
 
-## 실행
+## 다운로드하고 실행
+
+현재 저장소에는 Windows·macOS 앱 소스와 패키징 스크립트가 올라와 있습니다. GitHub 실행 파일 배포는 아직 준비 중입니다. Windows 포터블 패키지는 개발 환경에서 빌드와 자체 검사를 통과했으며, macOS 앱은 맥에서의 컴파일·실행 확인이 남아 있습니다.
+
+아래는 패키지를 빌드한 뒤 사용하는 방법입니다.
+
+**Windows:** `Windows-Setup.exe`를 실행하면 시작 메뉴에 앱이 등록됩니다. 설치 과정에서 ChatGPT와 함께 자동 실행하도록 선택할 수 있습니다. 설치 없이 사용하려면 `Windows-Portable.zip` 전체를 풀고 `ChatGPTUsageWidget.exe`를 더블클릭하세요. Node.js는 포함되어 있습니다.
+
+**macOS:** `macOS-Universal.dmg`를 열고 **ChatGPT Usage Widget.app**을 **Applications**로 드래그한 뒤 실행합니다. Apple Silicon·Intel 바이너리를 모두 포함하며 Node.js 설치는 필요하지 않습니다. 실행 후 메뉴 막대의 게이지 아이콘에서 로그인·새로고침·자동 시작을 관리합니다. 로그인 시 시작은 macOS 13 이상에서 설정할 수 있습니다.
+
+두 버전 모두 로그인된 Codex 실행 파일이 필요합니다. 설치된 ChatGPT/Codex 앱과 CLI 경로를 자동으로 찾으며, 맥에서는 메뉴의 **ChatGPT 계정 로그인…**과 **Codex 실행 파일 선택…**을 사용할 수 있습니다.
+
+패키징 스크립트는 상용 코드 서명 인증서를 사용하지 않습니다. 맥 앱은 로컬 서명을 적용하며 Apple 공증은 적용하지 않습니다. 처음 실행할 때 운영체제의 출처 확인이 필요할 수 있습니다. macOS 창 연결은 기본 창 정보와 일반 창 레이어를 사용하며, 실제 모니터·Spaces 조합에서는 추가 확인이 필요합니다.
+
+## Windows 소스 직접 실행
 
 Windows 10/11, Windows PowerShell 5.1 및 .NET Framework 4.8이 필요합니다. `node.exe`와 로그인된 `codex.exe`를 PATH에서 찾을 수 있어야 합니다.
 
@@ -65,13 +79,15 @@ Windows 로그인 시 감지 프로그램이 조용히 실행됩니다. ChatGPT/
 - `widget-settings.json`: 붙일 가장자리와 상대 위치
 - `autostart-paths.json`: 자동 실행 시 사용할 로컬 실행 파일 경로
 
+Windows 배포 앱은 `%LOCALAPPDATA%\ChatGPTUsageWidget`, 맥 앱은 `~/Library/Application Support/ChatGPTUsageWidget`에 사용 기록을 저장합니다. Windows 소스를 직접 실행하는 기존 방식은 저장소 폴더에 기록을 유지합니다. 앱 배포 파일에는 개인 사용 기록을 포함하지 않습니다.
+
 위젯은 인증 토큰이나 대화 내용을 이 폴더에 저장하지 않습니다. 기존 Codex 로그인 상태를 사용합니다. 계정이 주간 한도를 제공하지 않으면 표시할 수 없으며, CLI 버전에 따른 프로토콜 차이로 조정이 필요할 수 있습니다.
 
 데스크톱 앱 업데이트로 실행 파일 경로가 바뀌면 새 설치 경로를 자동으로 찾습니다. 파일을 찾지 못하거나 연결이 끊기면 10초 뒤 다시 시도하며, 갱신 프로그램이 종료된 경우 위젯이 다시 실행합니다. 연결 중단 시 그래프는 ‘마지막 조회’로 표시합니다.
 
 ## 개발과 확인
 
-런타임은 PowerShell/WPF와 Node.js 기본 모듈로 구성합니다. `WidgetPlacement.cs`는 위치 계산을, `usage-chart.cjs`는 관측 기록과 비교 기준 계산을 담당합니다.
+Windows 런타임은 PowerShell/WPF와 Node.js 기본 모듈로 구성합니다. `WidgetPlacement.cs`는 위치 계산을, `usage-chart.cjs`는 관측 기록과 비교 기준 계산을 담당합니다. macOS 앱은 AppKit·Swift로 구현하며, 별도 Node.js 런타임을 사용하지 않습니다.
 
 ```powershell
 npm test
@@ -79,3 +95,19 @@ npm run test:placement
 ```
 
 그래프 기록·기준선 계산과 네 가장자리, 창 이동/크기 변경, 작은 창, 모니터의 음수 좌표, 배율에 따른 배치를 검사합니다. 실제 ChatGPT 창의 소유 관계와 125% 배율에서의 표시도 개발 중 확인했습니다. 모든 다중 모니터 조합을 실제 장비에서 검증한 것은 아닙니다.
+
+### 실행 파일 만들기
+
+Windows에서는 Node.js가 설치된 상태로 다음 명령을 실행합니다. 설치 프로그램까지 만들려면 Inno Setup 6을 설치하고 `-SkipInstaller`를 빼세요.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-windows.ps1 -SkipInstaller
+```
+
+macOS에서는 Xcode Command Line Tools를 설치한 뒤 저장소 폴더에서 실행합니다. macOS 12 이상용 Apple Silicon·Intel 통합 앱과 DMG·ZIP을 만듭니다.
+
+```sh
+bash scripts/build-macos.sh
+```
+
+결과 파일은 `dist` 폴더에 생깁니다. GitHub 자동 빌드 설정은 업로드 권한 확인이 남아 있어 현재 저장소에 포함하지 않았습니다.

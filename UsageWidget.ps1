@@ -59,9 +59,11 @@ public static class UsageWindowNative {
 Add-Type -TypeDefinition ($nativeSource+[Environment]::NewLine+[IO.File]::ReadAllText((Join-Path $PSScriptRoot 'WidgetPlacement.cs')).Replace('using System;',''))
 [void][UsageWindowNative]::SetThreadDpiAwarenessContext([IntPtr]::new(-4))
 $root = $PSScriptRoot
-$statePath = Join-Path $root 'usage-state.json'
+$dataRoot=if($env:CHATGPT_USAGE_WIDGET_DATA_DIR){$env:CHATGPT_USAGE_WIDGET_DATA_DIR}else{$root}
+if(-not(Test-Path -LiteralPath $dataRoot)){[void][IO.Directory]::CreateDirectory($dataRoot)}
+$statePath = Join-Path $dataRoot 'usage-state.json'
 if ($Preview -and $StateFile) { $statePath = $StateFile }
-$settingsPath = Join-Path $root 'widget-settings.json'
+$settingsPath = Join-Path $dataRoot 'widget-settings.json'
 $script:worker = $null
 $script:lastState = $null
 $script:isExpanded = $false

@@ -1,0 +1,130 @@
+import Foundation
+
+struct Quota: Codable {
+    var usedPercent: Double
+    var windowDurationMins: Double
+    var resetsAt: Double
+}
+struct UsageSample: Codable { var at: Double; var resetsAt: Double; var usedPercent: Double }
+struct StoredUsage: Codable { var quota: Quota; var updatedAt: Double }
+struct ChartPoint { var progress: Double; var used: Double }
+struct ChartModel {
+    var actual: [ChartPoint]; var baseline: [ChartPoint]
+    var baselineNow: Double; var weeks: Int
+    var label: String { weeks > 0 ? "평소 사용량" : "균등 기준" }
+    var note: String { weeks > 0 ? "이전 \(weeks)주 같은 시점 평균" : "평소 기록 수집 중 · 주간 한도를 고르게 쓰는 기준" }
+}
+let weekSeconds: Double = 604800
+func bounded(_ value: Double, _ low: Double = 0, _ high: Double = 1) -> Double { max(low, min(high, value)) }
+func chartModel(samples: [UsageSample], quota: Quota, now: Double) -> ChartModel {
+    let start = quota.resetsAt - weekSeconds
+    let progress = bounded((now - start) / weekSeconds)
+    let observations = samples.filter { abs($0.resetsAt - quota.resetsAt) <= 60 && $0.at >= start && $0.at <= now }.sorted { $0.at < $1.at }
+    var actual: [ChartPoint] = []
+    for row in observations where actual.last?.used != row.usedPercent {
+        actual.append(ChartPoint(progress: bounded((row.at-start)/weekSeconds), used: row.usedPercent))
+    }
+    actual.append(ChartPoint(progress: progress, used: quota.usedPercent))
+    var groups: [Int: [UsageSample]] = [:]
+    for row in samples {
+        let weeks = Int(((quota.resetsAt-row.resetsAt)/weekSeconds).rounded())
+        if weeks >= 1 && weeks <= 4 && abs(quota.resetsAt-row.resetsAt-Double(weeks)*weekSeconds) <= 60 { groups[weeks, default: []].append(row) }
+    }
+    var complete: [(Double, [UsageSample])] = []
+    for (weeks, values) in groups {
+        let end = quota.resetsAt-Double(weeks)*weekSeconds
+        let rows = values.sorted { $0.at < $1.at }
+        guard let first=rows.first, let last=rows.last else { continue }
+        let drops = zip(rows, rows.dropFirst()).contains { pair in pair.1.usedPercent < pair.0.usedPercent-2 }
+        if (first.at-end+weekSeconds)/weekSeconds <= 0.04 && (last.at-end+weekSeconds)/weekSeconds >= 0.95 && !drops { complete.append((end,rows)) }
+    }
+    func baseline(_ fraction: Double) -> Double {
+        if complete.isEmpty { return fraction*100 }
+        return complete.reduce(0) { sum, item in
+            let at = item.0-weekSeconds+fraction*weekSeconds
+            return sum+(item.1.last(where: { $0.at <= at })?.usedPercent ?? 0)
+        } / Double(complete.count)
+    }
+    return ChartModel(actual: actual, baseline: (0...56).map { ChartPoint(progress: Double($0)/56, used: baseline(Double($0)/56)) }, baselineNow: baseline(progress), weeks: complete.count)
+}
+
+struct DockAnchor: Codable { var edge: String; var position: Double }
+enum WidgetPlacement {
+    static func fit(_ rect: CGRect, in area: CGRect) -> CGRect {
+        CGRect(x: bounded(rect.minX, area.minX, max(area.minX,area.maxX-rect.width)), y: bounded(rect.minY,area.minY,max(area.minY,area.maxY-rect.height)), width: rect.width, height: rect.height)
+    }
+    static func dock(host: CGRect, size: CGSize, anchor: DockAnchor) -> CGRect {
+        let gap: CGFloat=10; let p=bounded(anchor.position)
+        var x=host.minX+gap, y=host.minY+gap
+        if anchor.edge == "left" || anchor.edge == "right" {
+            if anchor.edge == "right" { x=host.maxX-gap-size.width }
+            y += p*max(0,host.height-2*gap-size.height)
+        } else {
+            if anchor.edge == "top" { y=host.maxY-gap-size.height }
+            x += p*max(0,host.width-2*gap-size.width)
+        }
+        return fit(CGRect(origin: CGPoint(x:x,y:y),size:size),in:host)
+    }
+    static func infer(host: CGRect, widget: CGRect) -> DockAnchor {
+        let distances=[("left",abs(widget.minX-host.minX)),("right",abs(widget.maxX-host.maxX)),("top",abs(widget.maxY-host.maxY)),("bottom",abs(widget.minY-host.minY))]
+        let edge=distances.min { $0.1 < $1.1 }!.0
+        let p=(edge == "left" || edge == "right") ? (widget.minY-host.minY)/max(1,host.height-widget.height) : (widget.minX-host.minX)/max(1,host.width-widget.width)
+        return DockAnchor(edge:edge,position:bounded(p))
+    }
+    static func hover(host: CGRect, work: CGRect, widget: CGRect, edge: String) -> CGRect {
+        var safe=host.intersection(work)
+        if safe.isNull || safe.isEmpty { safe=work }
+        safe=safe.insetBy(dx:6,dy:6)
+        let scale=min(1,min(safe.width/480,safe.height/292))
+        let w=480*scale,h=292*scale
+        var x=widget.midX-w/2, y=widget.maxY-h
+        if edge == "left" { x=widget.minX }
+        if edge == "right" { x=widget.maxX-w }
+        if edge == "bottom" { y=widget.minY }
+        return fit(CGRect(x:x,y:y,width:w,height:h),in:safe)
+    }
+}
+
+final class UsageStore {
+    let directory: URL
+    var stored: StoredUsage?
+    var samples: [UsageSample]=[]
+    init(directory: URL) {
+        self.directory=directory
+        try? FileManager.default.createDirectory(at:directory,withIntermediateDirectories:true)
+        if let data=try? Data(contentsOf:directory.appendingPathComponent("usage-state.json")) { stored=try? JSONDecoder().decode(StoredUsage.self,from:data) }
+        if let data=try? Data(contentsOf:directory.appendingPathComponent("usage-history.json")) { samples=(try? JSONDecoder().decode([UsageSample].self,from:data)) ?? [] }
+    }
+    func accept(_ quota: Quota, now: Double=Date().timeIntervalSince1970) {
+        stored=StoredUsage(quota:quota,updatedAt:now)
+        if let data=try? JSONEncoder().encode(stored) { try? data.write(to:directory.appendingPathComponent("usage-state.json"),options:.atomic) }
+        if samples.last.map({ $0.usedPercent != quota.usedPercent || abs($0.resetsAt-quota.resetsAt)>60 || now-$0.at >= 900 }) ?? true {
+            samples.append(UsageSample(at:now,resetsAt:quota.resetsAt,usedPercent:quota.usedPercent))
+            samples=Array(samples.filter { $0.at > now-8*weekSeconds }.suffix(20000))
+            if let data=try? JSONEncoder().encode(samples) { try? data.write(to:directory.appendingPathComponent("usage-history.json"),options:.atomic) }
+        }
+    }
+}
+
+func runCoreTests() {
+    let host=CGRect(x:100,y:100,width:1200,height:800)
+    for edge in ["left","right","top","bottom"] {
+        for p in [0.0,0.5,1.0] {
+            let small=WidgetPlacement.dock(host:host,size:CGSize(width:270,height:20),anchor:DockAnchor(edge:edge,position:p))
+            let big=WidgetPlacement.hover(host:host,work:host,widget:small,edge:edge)
+            precondition(host.contains(big),"Hover overflow")
+            precondition(big.contains(small),"Hover lost its pointer anchor")
+            let shifted=WidgetPlacement.dock(host:host.offsetBy(dx:-1500,dy:300),size:small.size,anchor:DockAnchor(edge:edge,position:p))
+            precondition(abs(shifted.minX-small.minX+1500)<0.01 && abs(shifted.minY-small.minY-300)<0.01)
+        }
+    }
+    let end=Double(2000000000), now=end-weekSeconds/2
+    let quota=Quota(usedPercent:40,windowDurationMins:10080,resetsAt:end)
+    let empty=chartModel(samples:[],quota:quota,now:now)
+    precondition(empty.weeks==0 && empty.baselineNow==50 && empty.actual.count==1)
+    let previous=(0...100).map { UsageSample(at:end-2*weekSeconds+Double($0)*weekSeconds/100,resetsAt:end-weekSeconds,usedPercent:Double($0)*0.8) }
+    let average=chartModel(samples:previous,quota:quota,now:now)
+    precondition(average.weeks==1 && abs(average.baselineNow-40)<0.01)
+    precondition(chartModel(samples:Array(previous.prefix(20)),quota:quota,now:now).weeks==0)
+    print("macOS core tests passed: four-edge docking, pointer anchors, moved windows, historical baseline, incomplete-history fallback")
+}

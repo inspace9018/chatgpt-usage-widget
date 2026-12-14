@@ -4,8 +4,9 @@ $widgetScript=Join-Path $PSScriptRoot 'UsageWidget.ps1'
 $watcherMutexName='Local\ChatGPTUsageWidgetAutoStart'
 $widgetMutexName='Local\CodexUsageWidget_20261028'
 $stopEventName='Local\ChatGPTUsageWidgetAutoStartStop'
+$dataRoot=if($env:CHATGPT_USAGE_WIDGET_DATA_DIR){$env:CHATGPT_USAGE_WIDGET_DATA_DIR}else{$PSScriptRoot}
 try {
- $paths=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'autostart-paths.json') -Raw -Encoding UTF8|ConvertFrom-Json
+ $paths=Get-Content -LiteralPath (Join-Path $dataRoot 'autostart-paths.json') -Raw -Encoding UTF8|ConvertFrom-Json
  $directories=@($paths.codex,$paths.node)|Where-Object {$_ -and (Test-Path -LiteralPath $_ -PathType Leaf)}|ForEach-Object {Split-Path -Parent $_}|Select-Object -Unique
  if($directories){$env:PATH=($directories -join ';')+';'+$env:PATH}
 }catch{}
