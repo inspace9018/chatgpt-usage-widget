@@ -30,38 +30,50 @@ func countdown(_ end:Double) -> String {
 final class WidgetView:NSView {
     let store:UsageStore
     var expanded=false,demoMode=false,errorMessage:String?,hover:((Bool)->Void)?,close:(()->Void)?,moved:((CGPoint)->Void)?
+    var compactWidth=270.0
+    var interactionBegan:(()->Void)?,resized:((CGPoint,Bool)->Void)?,interactionEnded:(()->Void)?,scaleChanged:((Double)->Void)?
     private var tracking:NSTrackingArea?
     private var dragPoint:CGPoint?,dragOrigin:CGPoint?
+    private var resizing=false,wholeResize=false
     var isDragging=false
     override var isFlipped:Bool{true}
     override var acceptsFirstResponder:Bool{true}
     override func acceptsFirstMouse(for event:NSEvent?) -> Bool {true}
-    init(store:UsageStore){self.store=store;super.init(frame:CGRect(x:0,y:0,width:270,height:20));setAccessibilityElement(true);setAccessibilityRole(.button);setAccessibilityLabel("주간 사용량. 마우스를 올리거나 Enter로 상세 그래프 표시")}
+    init(store:UsageStore){self.store=store;super.init(frame:CGRect(x:0,y:0,width:270,height:20));setAccessibilityElement(true);setAccessibilityRole(.button);setAccessibilityLabel("주간 사용량. 드래그로 이동, 오른쪽 끝으로 너비 조절, Control+스크롤로 전체 크기 조절")}
     required init?(coder:NSCoder){fatalError("Not implemented")}
     override func updateTrackingAreas(){super.updateTrackingAreas();if let tracking=tracking{removeTrackingArea(tracking)};let area=NSTrackingArea(rect:bounds,options:[.mouseEnteredAndExited,.activeAlways,.inVisibleRect],owner:self,userInfo:nil);addTrackingArea(area);tracking=area}
     override func mouseEntered(with event:NSEvent){hover?(true)}
     override func mouseExited(with event:NSEvent){hover?(false)}
+    override func resetCursorRects(){addCursorRect(bounds,cursor:.openHand);if expanded{addCursorRect(CGRect(x:bounds.width-22,y:bounds.height-22,width:22,height:22),cursor:.crosshair)}else{addCursorRect(CGRect(x:bounds.width-8,y:0,width:8,height:bounds.height),cursor:.resizeLeftRight)}}
+    override func scrollWheel(with event:NSEvent){if event.modifierFlags.contains(.control){if abs(event.scrollingDeltaY)>0.1{scaleChanged?(event.scrollingDeltaY>0 ? 0.1:-0.1)}}else{super.scrollWheel(with:event)}}
     override func keyDown(with event:NSEvent){if event.keyCode==53{hover?(false)}else if event.keyCode==36 || event.keyCode==49{hover?(!expanded)}else{super.keyDown(with:event)}}
     override func mouseDown(with event:NSEvent){
         let p=convert(event.locationInWindow,from:nil)
-        if expanded && p.x>bounds.width-38 && p.y<38 {close?();return}
+        let s=min(bounds.width/480,bounds.height/292)
+        if expanded && p.x>bounds.width-38*s && p.y<38*s {close?();return}
         window?.makeFirstResponder(self)
         dragPoint=NSEvent.mouseLocation;dragOrigin=window?.frame.origin;isDragging=true
+        wholeResize=expanded;resizing=expanded ? (p.x>bounds.width-22 && p.y>bounds.height-22):p.x>bounds.width-8
+        interactionBegan?()
     }
-    override func mouseDragged(with event:NSEvent){guard let start=dragPoint,let origin=dragOrigin else{return};let p=NSEvent.mouseLocation;window?.setFrameOrigin(CGPoint(x:origin.x+p.x-start.x,y:origin.y+p.y-start.y))}
-    override func mouseUp(with event:NSEvent){isDragging=false;if let start=dragPoint{let now=NSEvent.mouseLocation;moved?(CGPoint(x:now.x-start.x,y:now.y-start.y))};dragPoint=nil;dragOrigin=nil}
+    override func mouseDragged(with event:NSEvent){guard let start=dragPoint,let origin=dragOrigin else{return};let p=NSEvent.mouseLocation;if resizing{resized?(CGPoint(x:p.x-start.x,y:p.y-start.y),wholeResize)}else{window?.setFrameOrigin(CGPoint(x:origin.x+p.x-start.x,y:origin.y+p.y-start.y))}}
+    override func mouseUp(with event:NSEvent){isDragging=false;if !resizing,let start=dragPoint{let now=NSEvent.mouseLocation;moved?(CGPoint(x:now.x-start.x,y:now.y-start.y))};dragPoint=nil;dragOrigin=nil;interactionEnded?()}
     override func draw(_ dirtyRect:NSRect){
         NSColor.clear.setFill();bounds.fill(using:.copy)
         let now=Date().timeIntervalSince1970,stored=store.stored
         let stale=errorMessage != nil || (stored.map{now-$0.updatedAt>150} ?? true)
         guard expanded else {
-            NSColor(calibratedWhite:0.25,alpha:1).setFill();NSBezierPath(roundedRect:CGRect(x:0,y:8,width:104,height:4),xRadius:2,yRadius:2).fill()
+            NSGraphicsContext.saveGraphicsState()
+            let transform=NSAffineTransform();transform.scale(by:min(bounds.width/compactWidth,bounds.height/20));transform.concat()
+            let track=compactWidth-166
+            NSColor(calibratedWhite:0.25,alpha:1).setFill();NSBezierPath(roundedRect:CGRect(x:0,y:8,width:track,height:4),xRadius:2,yRadius:2).fill()
             if let quota=stored?.quota {
-                (stale ? NSColor.systemOrange:purple).setFill();NSBezierPath(roundedRect:CGRect(x:0,y:8,width:104*quota.usedPercent/100,height:4),xRadius:2,yRadius:2).fill()
+                (stale ? NSColor.systemOrange:purple).setFill();NSBezierPath(roundedRect:CGRect(x:0,y:8,width:track*quota.usedPercent/100,height:4),xRadius:2,yRadius:2).fill()
                 let recommended=bounded(1-(quota.resetsAt-now)/weekSeconds)
-                line([CGPoint(x:bounded(104*recommended,1,103),y:5),CGPoint(x:bounded(104*recommended,1,103),y:15)],color:primary,width:1.5)
-                label((stale ? "연결 확인 · ":"")+countdown(quota.resetsAt),CGRect(x:118,y:2,width:152,height:17),size:11)
-            } else {label("사용량 연결 중",CGRect(x:118,y:2,width:152,height:17),size:11)}
+                line([CGPoint(x:bounded(track*recommended,1,track-1),y:5),CGPoint(x:bounded(track*recommended,1,track-1),y:15)],color:primary,width:1.5)
+                label((stale ? "연결 확인 · ":"")+countdown(quota.resetsAt),CGRect(x:track+14,y:2,width:145,height:17),size:11)
+            } else {label("사용량 연결 중",CGRect(x:track+14,y:2,width:145,height:17),size:11)}
+            NSGraphicsContext.restoreGraphicsState()
             return
         }
         NSGraphicsContext.saveGraphicsState()
@@ -69,6 +81,7 @@ final class WidgetView:NSView {
         let transform=NSAffineTransform();transform.scale(by:scale);transform.concat()
         surface.setFill();NSBezierPath(roundedRect:CGRect(x:0.5,y:0.5,width:479,height:291),xRadius:12,yRadius:12).fill()
         NSColor(calibratedWhite:0.24,alpha:1).setStroke();NSBezierPath(roundedRect:CGRect(x:0.5,y:0.5,width:479,height:291),xRadius:12,yRadius:12).stroke()
+        line([CGPoint(x:465,y:285),CGPoint(x:473,y:277)],color:secondary);line([CGPoint(x:470,y:285),CGPoint(x:473,y:282)],color:secondary)
         label("주간 사용 흐름",CGRect(x:15,y:14,width:300,height:20),color:secondary)
         line([CGPoint(x:451,y:15),CGPoint(x:460,y:24)],color:secondary);line([CGPoint(x:460,y:15),CGPoint(x:451,y:24)],color:secondary)
         guard let state=stored else {
@@ -111,13 +124,15 @@ final class WidgetPanel:NSPanel {
     override var canBecomeKey:Bool {true}
     override var canBecomeMain:Bool {false}
 }
-final class AppDelegate:NSObject,NSApplicationDelegate {
+final class AppDelegate:NSObject,NSApplicationDelegate,NSMenuDelegate {
     let store:UsageStore
     let client=CLIClient()
     var status:NSStatusItem!,panel:NSPanel!,view:WidgetView!,timer:Timer?,dismiss:Timer?
     var anchor=DockAnchor(edge:"top",position:0.75),host:CGRect?,hostNumber:Int?,compact=CGRect.zero,expanded=false,suppressed:Int?
     var lastOrder:Int?,dragging=false
-    init(store:UsageStore){self.store=store;super.init();if let data=UserDefaults.standard.data(forKey:"dock"),let saved=try? JSONDecoder().decode(DockAnchor.self,from:data){anchor=saved}}
+    var layout=WidgetLayout(),resizeLayout=WidgetLayout(),resizeFrame=CGRect.zero,resizeCompact=CGRect.zero,menuOpen=false
+    var hoverPoint:CGPoint?
+    init(store:UsageStore){self.store=store;super.init();if let data=UserDefaults.standard.data(forKey:"dock"),let saved=try? JSONDecoder().decode(DockAnchor.self,from:data){anchor=saved};if let data=UserDefaults.standard.data(forKey:"layout"),let saved=try? JSONDecoder().decode(WidgetLayout.self,from:data){layout=saved};layout.validate()}
     func applicationDidFinishLaunching(_ note:Notification){
         status=NSStatusBar.system.statusItem(withLength:NSStatusItem.squareLength)
         status.button?.image=NSImage(systemSymbolName:"gauge.with.dots.needle.33percent",accessibilityDescription:"ChatGPT Usage Widget")
@@ -130,7 +145,12 @@ final class AppDelegate:NSObject,NSApplicationDelegate {
         view=WidgetView(store:store);panel.contentView=view
         view.hover={ [weak self] value in self?.hover(value) }
         view.close={ [weak self] in guard let self=self else{return};self.suppressed=self.hostNumber;self.panel.orderOut(nil);self.expanded=false;self.view.expanded=false }
-        view.moved={ [weak self] delta in guard let self=self,let host=self.host else{return};let small=self.compact.offsetBy(dx:delta.x,dy:delta.y);self.anchor=WidgetPlacement.infer(host:host,widget:small);if let data=try? JSONEncoder().encode(self.anchor){UserDefaults.standard.set(data,forKey:"dock")};self.position() }
+        view.moved={ [weak self] delta in guard let self=self,let host=self.host else{return};let small=self.compact.offsetBy(dx:delta.x,dy:delta.y);let p=WidgetPlacement.relative(host:host,widget:small);self.layout.free=true;self.layout.relativeX=p.x;self.layout.relativeY=p.y;self.saveLayout();self.position() }
+        view.interactionBegan={ [weak self] in guard let self=self else{return};self.dismiss?.invalidate();self.resizeLayout=self.layout;self.resizeFrame=self.panel.frame;self.resizeCompact=self.compact }
+        view.resized={ [weak self] delta,whole in self?.resize(delta,whole:whole) }
+        view.interactionEnded={ [weak self] in guard let self=self else{return};self.saveLayout();self.position();if !self.panel.frame.contains(NSEvent.mouseLocation){self.hover(false)} }
+        view.scaleChanged={ [weak self] delta in guard let self=self else{return};self.layout.scale+=delta;self.layout.validate();self.saveLayout();self.position() }
+        view.menu=layoutMenu()
         client.onQuota={ [weak self] quota in self?.store.accept(quota);self?.view.errorMessage=nil;self?.view.needsDisplay=true;self?.view.setAccessibilityValue(String(format:"주간 %.0f%% 사용, %.0f%% 남음",quota.usedPercent,100-quota.usedPercent));self?.status.button?.toolTip=String(format:"주간 %.0f%% 사용",quota.usedPercent) }
         client.onError={ [weak self] message in self?.view.errorMessage=message;self?.view.needsDisplay=true;self?.status.button?.toolTip=message }
         client.start()
@@ -141,6 +161,7 @@ final class AppDelegate:NSObject,NSApplicationDelegate {
         let menu=NSMenu()
         func item(_ title:String,_ action:Selector)->NSMenuItem {let value=NSMenuItem(title:title,action:action,keyEquivalent:"");value.target=self;menu.addItem(value);return value}
         _=item("ChatGPT / Codex 열기",#selector(openHost));_=item("위젯 다시 표시",#selector(showWidget));_=item("사용량 새로고침",#selector(refresh));menu.addItem(.separator())
+        let layoutItem=NSMenuItem(title:"크기와 위치",action:nil,keyEquivalent:"");layoutItem.submenu=layoutMenu();menu.addItem(layoutItem)
         _=item("ChatGPT 계정 로그인…",#selector(login));_=item("Codex 실행 파일 선택…",#selector(chooseCLI))
         if #available(macOS 13.0,*) {let value=item("로그인 시 시작",#selector(toggleLogin));value.state=SMAppService.mainApp.status == .enabled ? .on:.off}
         menu.addItem(.separator());_=item("종료",#selector(quit));status.menu=menu
@@ -153,7 +174,28 @@ final class AppDelegate:NSObject,NSApplicationDelegate {
     @objc func toggleLogin(){if #available(macOS 13.0,*){do{if SMAppService.mainApp.status == .enabled{try SMAppService.mainApp.unregister()}else{try SMAppService.mainApp.register()};buildMenu()}catch{let a=NSAlert();a.messageText="자동 시작 설정을 확인해 주세요";a.informativeText=error.localizedDescription;a.runModal();SMAppService.openSystemSettingsLoginItems()}}}
     @objc func quit(){NSApplication.shared.terminate(nil)}
     func applicationWillTerminate(_ note:Notification){timer?.invalidate();client.stop()}
-    func hover(_ value:Bool){dismiss?.invalidate();if value{expanded=true;view.expanded=true;position()}else{let t=Timer(timeInterval:0.28,repeats:false){[weak self] _ in guard let self=self else{return};self.expanded=false;self.view.expanded=false;self.position()};dismiss=t;RunLoop.main.add(t,forMode:.common)}}
+    func saveLayout(){if let data=try? JSONEncoder().encode(layout){UserDefaults.standard.set(data,forKey:"layout")};if let data=try? JSONEncoder().encode(anchor){UserDefaults.standard.set(data,forKey:"dock")}}
+    func layoutMenu() -> NSMenu {
+        let menu=NSMenu();menu.delegate=self
+        for percent in [75,100,125,150,200]{let item=NSMenuItem(title:"크기 \(percent)%",action:#selector(selectScale(_:)),keyEquivalent:"");item.tag=percent;item.target=self;menu.addItem(item)}
+        menu.addItem(.separator())
+        for (index,title) in ["왼쪽에 붙이기","오른쪽에 붙이기","위에 붙이기","아래에 붙이기"].enumerated(){let item=NSMenuItem(title:title,action:#selector(selectEdge(_:)),keyEquivalent:"");item.tag=index;item.target=self;menu.addItem(item)}
+        menu.addItem(.separator());let reset=NSMenuItem(title:"크기와 위치 초기화",action:#selector(resetLayout),keyEquivalent:"");reset.target=self;menu.addItem(reset);return menu
+    }
+    func menuWillOpen(_ menu:NSMenu){menuOpen=true;dismiss?.invalidate()}
+    func menuDidClose(_ menu:NSMenu){menuOpen=false;hover(false)}
+    @objc func selectScale(_ item:NSMenuItem){layout.scale=Double(item.tag)/100;saveLayout();position()}
+    @objc func selectEdge(_ item:NSMenuItem){layout.free=false;anchor=DockAnchor(edge:["left","right","top","bottom"][item.tag],position:0.5);saveLayout();position()}
+    @objc func resetLayout(){layout=WidgetLayout();anchor=DockAnchor(edge:"top",position:0.9);saveLayout();position()}
+    func resize(_ delta:CGPoint,whole:Bool){
+        if whole {let x=delta.x/480,y = -delta.y/292;layout.scale=resizeLayout.scale+(abs(x)>=abs(y) ? x:y)}else{layout.compactWidth=resizeLayout.compactWidth+delta.x/resizeLayout.scale}
+        layout.validate()
+        let size=expanded ? CGSize(width:480*layout.scale,height:292*layout.scale):CGSize(width:layout.compactWidth*layout.scale,height:20*layout.scale)
+        panel.setFrame(CGRect(x:resizeFrame.minX,y:resizeFrame.maxY-size.height,width:size.width,height:size.height),display:true)
+        view.compactWidth=layout.compactWidth;view.needsDisplay=true
+        if layout.free,let host=host{let p=WidgetPlacement.relative(host:host,widget:CGRect(origin:resizeCompact.origin,size:CGSize(width:layout.compactWidth*layout.scale,height:20*layout.scale)));layout.relativeX=p.x;layout.relativeY=p.y}
+    }
+    func hover(_ value:Bool){dismiss?.invalidate();guard !view.isDragging,!menuOpen else{return};let t=Timer(timeInterval:value ? 0.18:0.28,repeats:false){[weak self] _ in guard let self=self,!self.view.isDragging,!self.menuOpen else{return};if value && !self.expanded{self.hoverPoint=NSEvent.mouseLocation};if !value{self.hoverPoint=nil};self.expanded=value;self.view.expanded=value;self.position()};dismiss=t;RunLoop.main.add(t,forMode:.common)}
     func position(){
         guard !view.isDragging else{return}
         guard let values=CGWindowListCopyWindowInfo([.optionOnScreenOnly,.excludeDesktopElements],kCGNullWindowID) as? [[String:Any]] else{panel.orderOut(nil);return}
@@ -164,13 +206,15 @@ final class AppDelegate:NSObject,NSApplicationDelegate {
         let box=CGRect(x:cg.minX,y:top-cg.maxY,width:cg.width,height:cg.height)
         host=box;hostNumber=id
         guard suppressed != id else{panel.orderOut(nil);return}
-        compact=WidgetPlacement.dock(host:box,size:CGSize(width:270,height:20),anchor:anchor)
+        let size=CGSize(width:min(box.width,layout.compactWidth*layout.scale),height:min(box.height,20*layout.scale))
+        compact=layout.free ? WidgetPlacement.free(host:box,size:size,x:layout.relativeX,y:layout.relativeY):WidgetPlacement.dock(host:box,size:size,anchor:anchor)
+        if layout.free{anchor=WidgetPlacement.infer(host:box,widget:compact)}
         let screen=NSScreen.screens.first(where:{$0.frame.intersects(compact)}) ?? NSScreen.main
         let work=screen?.visibleFrame ?? box
         compact=WidgetPlacement.fit(compact,in:box.intersection(work))
-        let frame=expanded ? WidgetPlacement.hover(host:box,work:work,widget:compact,edge:anchor.edge):compact
+        let frame=expanded ? WidgetPlacement.hover(host:box,work:work,widget:compact,edge:anchor.edge,scale:layout.scale,pointer:hoverPoint):compact
         if panel.frame != frame {panel.setFrame(frame,display:true)}
-        view.frame=CGRect(origin:.zero,size:frame.size);view.needsDisplay=true
+        view.compactWidth=layout.compactWidth;view.frame=CGRect(origin:.zero,size:frame.size);view.needsDisplay=true;panel.invalidateCursorRects(for:view)
         // Public AppKit ordering at normal level, rather than an always-on-top window.
         if lastOrder != id || !panel.isVisible || NSWorkspace.shared.frontmostApplication?.processIdentifier == (row[kCGWindowOwnerPID as String] as? Int32) {
             panel.order(.above,relativeTo:id);lastOrder=id

@@ -5,6 +5,7 @@
   "description": "A compact Windows and macOS companion for ChatGPT Work and Codex usage.",
   "scripts": {
     "test": "node tests/usage-chart.test.cjs && node tests/usage-reader.test.cjs",
-    "test:placement": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests/placement.test.ps1"
+    "test:placement": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests/placement.test.ps1",
+    "test:widget": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests/widget-ui.test.ps1"
   }
 }

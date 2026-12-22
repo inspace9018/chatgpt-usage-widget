@@ -30,4 +30,23 @@ $largeHost=[UsageWidget.Box]::new(0,0,1920,1080)
 $small=[UsageWidget.Placement]::Dock($largeHost,405,30,'right',.9,15)
 $expanded=[UsageWidget.Placement]::Hover($largeHost,$work,$small,720,438,'right')
 Assert ($expanded.Width -eq 720) 'High DPI size changed'
+foreach($scale in @(.75,1.0,1.5,2.0)) {
+ foreach($width in @(240,400,640)) {
+  $box=[UsageWidget.Placement]::Free($hostBox,$width*$scale,20*$scale,.35,.6,10)
+  if($width*$scale -lt $hostBox.Width-20) {
+   $anchor=[UsageWidget.Placement]::InferFree($hostBox,$box,10)
+   Assert ([Math]::Abs($anchor.X-.35)-lt .001 -and [Math]::Abs($anchor.Y-.6)-lt .001) 'Free position changed when restored'
+  }
+  $moved=[UsageWidget.Placement]::Free([UsageWidget.Box]::new(-500,300,1200,800),$width*$scale,20*$scale,.35,.6,10)
+  Assert ([Math]::Abs($moved.Left-$box.Left+600)-lt .001 -and [Math]::Abs($moved.Top-$box.Top-200)-lt .001) 'Free position did not follow host movement'
+ }
+}
+$box=[UsageWidget.Placement]::Free($hostBox,400,30,-1,3,10)
+Assert ($box.Left -eq 110 -and $box.Bottom -eq 890) 'Out of range free anchors were not clamped'
+$large=[UsageWidget.Placement]::Hover($hostBox,$work,$box,960,584,'bottom')
+Assert ($large.Right -le $hostBox.Right -and $large.Bottom -le $hostBox.Bottom) 'Scaled hover overflowed host'
+$wide=[UsageWidget.Placement]::Free($hostBox,640,20,.4,.4,10)
+$large=[UsageWidget.Placement]::Hover($hostBox,$work,$wide,480,292,'top')
+$adjusted=[UsageWidget.Placement]::KeepPointer($large,$hostBox,$wide.Right-3,$wide.Top+10)
+Assert ($adjusted.Left -le $wide.Right-3 -and $adjusted.Right -gt $wide.Right-3 -and $adjusted.Top -le $wide.Top+10 -and $adjusted.Bottom -gt $wide.Top+10) 'Wide strip hover lost the pointer'
 Write-Output 'Placement checks passed: four edges, move offsets, resize anchors, small windows, corners, negative monitor coordinates, 150% scaling'

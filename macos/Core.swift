@@ -49,7 +49,23 @@ func chartModel(samples: [UsageSample], quota: Quota, now: Double) -> ChartModel
 }
 
 struct DockAnchor: Codable { var edge: String; var position: Double }
+struct WidgetLayout: Codable {
+    var scale=1.0, compactWidth=270.0, relativeX=0.9, relativeY=1.0
+    var free=false
+    mutating func validate() {
+        scale=scale.isFinite ? bounded(scale,0.75,2):1
+        compactWidth=compactWidth.isFinite ? bounded(compactWidth,240,640):270
+        relativeX=relativeX.isFinite ? bounded(relativeX):0.9
+        relativeY=relativeY.isFinite ? bounded(relativeY):1
+    }
+}
 enum WidgetPlacement {
+    static func free(host: CGRect, size: CGSize, x: Double, y: Double) -> CGRect {
+        fit(CGRect(x:host.minX+10+bounded(x)*max(0,host.width-20-size.width),y:host.minY+10+bounded(y)*max(0,host.height-20-size.height),width:size.width,height:size.height),in:host)
+    }
+    static func relative(host: CGRect, widget: CGRect) -> CGPoint {
+        CGPoint(x:bounded((widget.minX-host.minX-10)/max(1,host.width-20-widget.width)),y:bounded((widget.minY-host.minY-10)/max(1,host.height-20-widget.height)))
+    }
     static func fit(_ rect: CGRect, in area: CGRect) -> CGRect {
         CGRect(x: bounded(rect.minX, area.minX, max(area.minX,area.maxX-rect.width)), y: bounded(rect.minY,area.minY,max(area.minY,area.maxY-rect.height)), width: rect.width, height: rect.height)
     }
@@ -71,17 +87,19 @@ enum WidgetPlacement {
         let p=(edge == "left" || edge == "right") ? (widget.minY-host.minY)/max(1,host.height-widget.height) : (widget.minX-host.minX)/max(1,host.width-widget.width)
         return DockAnchor(edge:edge,position:bounded(p))
     }
-    static func hover(host: CGRect, work: CGRect, widget: CGRect, edge: String) -> CGRect {
+    static func hover(host: CGRect, work: CGRect, widget: CGRect, edge: String, scale requestedScale: Double=1, pointer: CGPoint?=nil) -> CGRect {
         var safe=host.intersection(work)
         if safe.isNull || safe.isEmpty { safe=work }
         safe=safe.insetBy(dx:6,dy:6)
-        let scale=min(1,min(safe.width/480,safe.height/292))
+        let scale=min(requestedScale,min(safe.width/480,safe.height/292))
         let w=480*scale,h=292*scale
         var x=widget.midX-w/2, y=widget.maxY-h
         if edge == "left" { x=widget.minX }
         if edge == "right" { x=widget.maxX-w }
         if edge == "bottom" { y=widget.minY }
-        return fit(CGRect(x:x,y:y,width:w,height:h),in:safe)
+        var result=fit(CGRect(x:x,y:y,width:w,height:h),in:safe)
+        if let point=pointer {result=fit(CGRect(x:bounded(result.minX,point.x+2-w,point.x-2),y:bounded(result.minY,point.y+2-h,point.y-2),width:w,height:h),in:host.intersection(work))}
+        return result
     }
 }
 
@@ -119,6 +137,21 @@ func runCoreTests() {
         }
     }
     let end=Double(2000000000), now=end-weekSeconds/2
+    for scale in [0.75,1,1.5,2] {
+        let size=CGSize(width:400*scale,height:20*scale)
+        let box=WidgetPlacement.free(host:host,size:size,x:0.35,y:0.6)
+        let anchor=WidgetPlacement.relative(host:host,widget:box)
+        precondition(abs(anchor.x-0.35)<0.001 && abs(anchor.y-0.6)<0.001,"Free placement did not round trip")
+        let shifted=WidgetPlacement.free(host:host.offsetBy(dx:-1500,dy:300),size:size,x:0.35,y:0.6)
+        precondition(abs(shifted.minX-box.minX+1500)<0.001 && abs(shifted.minY-box.minY-300)<0.001)
+        precondition(host.contains(WidgetPlacement.hover(host:host,work:host,widget:box,edge:"top",scale:scale)))
+    }
+    var invalid=WidgetLayout(scale:9,compactWidth:1,relativeX:-2,relativeY:3,free:true);invalid.validate()
+    precondition(invalid.scale==2 && invalid.compactWidth==240 && invalid.relativeX==0 && invalid.relativeY==1)
+    if let data=try? JSONEncoder().encode(invalid),let restored=try? JSONDecoder().decode(WidgetLayout.self,from:data){precondition(restored.free && restored.scale==2 && restored.compactWidth==240)}else{preconditionFailure("Layout persistence failed")}
+    let wide=WidgetPlacement.free(host:host,size:CGSize(width:640,height:20),x:0.4,y:0.4)
+    let pointer=CGPoint(x:wide.maxX-3,y:wide.midY)
+    precondition(WidgetPlacement.hover(host:host,work:host,widget:wide,edge:"top",pointer:pointer).contains(pointer),"Wide strip hover lost pointer")
     let quota=Quota(usedPercent:40,windowDurationMins:10080,resetsAt:end)
     let empty=chartModel(samples:[],quota:quota,now:now)
     precondition(empty.weeks==0 && empty.baselineNow==50 && empty.actual.count==1)

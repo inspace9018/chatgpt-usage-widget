@@ -10,6 +10,10 @@ namespace UsageWidget {
     public string Edge; public double Position;
     public DockAnchor(string edge,double position) { Edge=edge;Position=position; }
   }
+  public class RelativeAnchor {
+    public double X,Y;
+    public RelativeAnchor(double x,double y) { X=x;Y=y; }
+  }
   public class HoverBox : Box {
     public string Direction;
     public HoverBox(double l,double t,double w,double h,string direction):base(l,t,w,h) {Direction=direction;}
@@ -22,6 +26,17 @@ namespace UsageWidget {
     }
     public static Box Fit(Box b,Box area) {
       return new Box(Clamp(b.Left,area.Left,area.Right-b.Width),Clamp(b.Top,area.Top,area.Bottom-b.Height),b.Width,b.Height);
+    }
+    public static Box Free(Box host,double w,double h,double x,double y,double gap) {
+      return Fit(new Box(host.Left+gap+Clamp(x,0,1)*Math.Max(0,host.Width-2*gap-w),
+        host.Top+gap+Clamp(y,0,1)*Math.Max(0,host.Height-2*gap-h),w,h),host);
+    }
+    public static RelativeAnchor InferFree(Box host,Box widget,double gap) {
+      return new RelativeAnchor(Clamp((widget.Left-host.Left-gap)/Math.Max(1,host.Width-2*gap-widget.Width),0,1),
+        Clamp((widget.Top-host.Top-gap)/Math.Max(1,host.Height-2*gap-widget.Height),0,1));
+    }
+    public static Box KeepPointer(Box box,Box area,double x,double y) {
+      return Fit(new Box(Clamp(box.Left,x+2-box.Width,x-2),Clamp(box.Top,y+2-box.Height,y-2),box.Width,box.Height),area);
     }
     public static DockAnchor Infer(Box host,Box widget) {
       double[] distance={Math.Abs(widget.Left-host.Left),Math.Abs(host.Right-widget.Right),Math.Abs(widget.Top-host.Top),Math.Abs(host.Bottom-widget.Bottom)};
