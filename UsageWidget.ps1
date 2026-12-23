@@ -346,6 +346,7 @@ function Move-Widget {
     }
     $anchor=[UsageWidget.Placement]::InferFree($script:hostBox,$box,10*(Get-DeviceScale))
     $script:placementMode='free';$script:relativeX=$anchor.X;$script:relativeY=$anchor.Y;$script:anchorReady=$true
+    if($script:isExpanded){$work=[UsageWindowNative]::MonitorWork($after.Left,$after.Top);$script:expandedAnchor=[UsageWidget.Placement]::InferFree([UsageWidget.Placement]::Intersect($script:hostBox,$work),$after,0);$script:hoverPoint=$null}
     Save-DockAnchor; Apply-WidgetLayout
   }
 }
@@ -640,5 +641,6 @@ $application.ShutdownMode=[Windows.ShutdownMode]::OnMainWindowClose
 $application.MainWindow=$window
 $script:windowHandle=[Windows.Interop.WindowInteropHelper]::new($window).EnsureHandle()
 Update-Owner
+Save-DockAnchor
 $timer.Start();$placementTimer.Start()
 [void]$application.Run()

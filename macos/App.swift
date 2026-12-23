@@ -145,12 +145,13 @@ final class AppDelegate:NSObject,NSApplicationDelegate,NSMenuDelegate {
         view=WidgetView(store:store);panel.contentView=view
         view.hover={ [weak self] value in self?.hover(value) }
         view.close={ [weak self] in guard let self=self else{return};self.suppressed=self.hostNumber;self.panel.orderOut(nil);self.expanded=false;self.view.expanded=false }
-        view.moved={ [weak self] delta in guard let self=self,let host=self.host else{return};self.expandedAnchor=nil;let small=self.compact.offsetBy(dx:delta.x,dy:delta.y);let p=WidgetPlacement.relative(host:host,widget:small);self.layout.free=true;self.layout.relativeX=p.x;self.layout.relativeY=p.y;self.saveLayout();self.position() }
+        view.moved={ [weak self] delta in guard let self=self,let host=self.host else{return};self.hoverPoint=nil;if self.expanded{let work=self.panel.screen?.visibleFrame ?? host;self.expandedAnchor=WidgetPlacement.relative(host:host.intersection(work),widget:self.panel.frame,gap:0)}else{self.expandedAnchor=nil};let small=self.compact.offsetBy(dx:delta.x,dy:delta.y);let p=WidgetPlacement.relative(host:host,widget:small);self.layout.free=true;self.layout.relativeX=p.x;self.layout.relativeY=p.y;self.saveLayout();self.position() }
         view.interactionBegan={ [weak self] in guard let self=self else{return};self.dismiss?.invalidate();self.resizeLayout=self.layout;self.resizeFrame=self.panel.frame;self.resizeCompact=self.compact }
         view.resized={ [weak self] delta,whole,left in self?.resize(delta,whole:whole,left:left) }
         view.interactionEnded={ [weak self] resized in guard let self=self else{return};if resized && self.expanded,let host=self.host{let work=self.panel.screen?.visibleFrame ?? host;self.expandedAnchor=WidgetPlacement.relative(host:host.intersection(work),widget:self.panel.frame,gap:0);self.hoverPoint=nil};self.saveLayout();self.position();if !self.panel.frame.contains(NSEvent.mouseLocation){self.hover(false)} }
         view.widthChanged={ [weak self] delta in guard let self=self else{return};self.setWidth(self.layout.compactWidth+delta) }
         view.menu=layoutMenu()
+        saveLayout()
         client.onQuota={ [weak self] quota in self?.store.accept(quota);self?.view.errorMessage=nil;self?.view.needsDisplay=true;self?.view.setAccessibilityValue(String(format:"주간 %.0f%% 사용, %.0f%% 남음",quota.usedPercent,100-quota.usedPercent));self?.status.button?.toolTip=String(format:"주간 %.0f%% 사용",quota.usedPercent) }
         client.onError={ [weak self] message in self?.view.errorMessage=message;self?.view.needsDisplay=true;self?.status.button?.toolTip=message }
         client.start()
