@@ -3,6 +3,9 @@ Add-Type -Path (Join-Path $PSScriptRoot '..\WidgetPlacement.cs')
 function Assert($condition,$message) {if(-not $condition){throw $message}}
 $hostBox=[UsageWidget.Box]::new(100,100,1200,800)
 $work=[UsageWidget.Box]::new(0,0,1920,1080)
+Assert ([UsageWidget.Sizing]::CompactWidth(1) -eq 240 -and [UsageWidget.Sizing]::CompactWidth(9999) -eq 640) 'Compact minimum or maximum width failed'
+Assert ([UsageWidget.Sizing]::CompactWidth([double]::NaN) -eq 270) 'Invalid saved width did not use default'
+Assert ([UsageWidget.Sizing]::DetailWidth(1) -eq 420 -and [UsageWidget.Sizing]::DetailHeight(1) -eq 292) 'Detail panel minimum failed'
 $directions=@{left='right';right='left';top='down';bottom='up'}
 foreach($edge in @('left','right','top','bottom')) {
  $small=[UsageWidget.Placement]::Dock($hostBox,270,20,$edge,.5,10)

@@ -25,6 +25,8 @@ public static class UsageWindowNative {
   [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h,IntPtr after,int x,int y,int w,int height,uint flags);
   [DllImport("user32.dll")] public static extern IntPtr MonitorFromPoint(Point p,uint flags);
   [DllImport("user32.dll")] public static extern bool GetMonitorInfo(IntPtr h,ref MonitorInfo info);
+  [DllImport("user32.dll")] static extern bool GetCursorPos(out Point p);
+  public static Point Cursor() {Point p;GetCursorPos(out p);return p;}
   [DllImport("user32.dll")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
   [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr h,int attr,out Rect r,int size);
   public static UsageWidget.Box Bounds(IntPtr h) {
@@ -71,7 +73,6 @@ $script:expandUp = $false
 $script:ownerHandle = [IntPtr]::Zero
 $script:collapsedHeight = 20.0
 $script:collapsedWidth = 270.0
-$script:uiScale = 1.0
 $script:placementMode = 'dock'
 $script:relativeX = .9
 $script:relativeY = 0.0
@@ -94,7 +95,7 @@ if (-not $Preview -and -not $script:mutex.WaitOne(0)) { exit }
 [xml]$xaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="ChatGPT Work 사용량" Width="270" Height="20" WindowStyle="None"
+        Title="ChatGPT Work 사용량" Width="270" Height="20" MinWidth="240" MinHeight="20" WindowStyle="None"
         ResizeMode="NoResize" AllowsTransparency="True" Background="Transparent"
         Topmost="False" ShowInTaskbar="False" ShowActivated="False" FontFamily="Segoe UI, Malgun Gothic"
         UseLayoutRounding="True" SnapsToDevicePixels="True">
@@ -150,9 +151,9 @@ if (-not $Preview -and -not $script:mutex.WaitOne(0)) { exit }
           BorderThickness="0" CornerRadius="0" Padding="0">
     <Grid>
       <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-      <Viewbox x:Name="SummaryBox" Stretch="Uniform">
-      <Grid x:Name="Summary" Width="270" Height="20" Background="Transparent" Focusable="True" Cursor="SizeAll"
-            AutomationProperties.Name="주간 사용량. 드래그로 이동, 오른쪽 끝으로 너비 조절, Ctrl+휠로 크기 조절">
+      <Grid x:Name="SummaryBox">
+      <Grid x:Name="Summary" Height="20" Background="Transparent" Focusable="True" Cursor="SizeAll"
+            AutomationProperties.Name="주간 사용량. 드래그로 이동, 양쪽 끝 또는 Ctrl+휠로 막대 길이 조절. 최소 240 곱하기 20 픽셀">
         <Grid.ColumnDefinitions><ColumnDefinition Width="104"/><ColumnDefinition Width="14"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
         <Grid x:Name="TrackArea" Height="11" VerticalAlignment="Center">
           <Border Background="{StaticResource Track}" Height="4" VerticalAlignment="Center" CornerRadius="2"/>
@@ -161,12 +162,12 @@ if (-not $Preview -and -not $script:mutex.WaitOne(0)) { exit }
         </Grid>
         <TextBlock x:Name="Countdown" Grid.Column="2" Text="사용량 연결 중" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12" Margin="0,0,7,0"/>
       </Grid>
-      </Viewbox>
-      <Viewbox x:Name="DetailsBox" Grid.Row="0" Visibility="Collapsed" Stretch="Uniform">
-      <Grid x:Name="Details" Width="450" Height="270">
+      </Grid>
+      <Grid x:Name="DetailsBox" Grid.Row="0" Visibility="Collapsed">
+      <Grid x:Name="Details">
         <Grid.RowDefinitions>
           <RowDefinition Height="26"/><RowDefinition Height="32"/><RowDefinition Height="22"/>
-          <RowDefinition Height="150"/><RowDefinition Height="23"/><RowDefinition Height="17"/>
+          <RowDefinition Height="*"/><RowDefinition Height="23"/><RowDefinition Height="17"/>
         </Grid.RowDefinitions>
         <Grid x:Name="DetailDragArea" Background="Transparent" Cursor="SizeAll">
           <TextBlock Text="주간 사용 흐름" Foreground="{StaticResource Secondary}" VerticalAlignment="Center"/>
@@ -194,13 +195,16 @@ if (-not $Preview -and -not $script:mutex.WaitOne(0)) { exit }
           <TextBlock x:Name="Reset" HorizontalAlignment="Right" FontSize="10" Foreground="{StaticResource Secondary}"/>
         </Grid>
       </Grid>
-      </Viewbox>
-      <Thumb x:Name="WidthGrip" Width="7" HorizontalAlignment="Right" Cursor="SizeWE" ToolTip="드래그로 너비 조절 · Ctrl+휠로 전체 크기 조절" AutomationProperties.Name="막대 너비 조절">
+      </Grid>
+      <Thumb x:Name="LeftWidthGrip" Width="12" HorizontalAlignment="Left" Cursor="SizeWE" ToolTip="드래그로 막대 길이 조절 · 최소 240px" AutomationProperties.Name="막대 왼쪽 너비 조절">
+        <Thumb.Template><ControlTemplate TargetType="Thumb"><Border Background="#01000000"/></ControlTemplate></Thumb.Template>
+      </Thumb>
+      <Thumb x:Name="WidthGrip" Width="12" HorizontalAlignment="Right" Cursor="SizeWE" ToolTip="드래그로 막대 길이 조절 · 최소 240px" AutomationProperties.Name="막대 오른쪽 너비 조절">
         <Thumb.Template><ControlTemplate TargetType="Thumb"><Border Background="#01000000"/></ControlTemplate></Thumb.Template>
       </Thumb>
     </Grid>
   </Border>
-  <Thumb x:Name="ScaleGrip" Visibility="Collapsed" Width="18" Height="18" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,4,4" Cursor="SizeNWSE" ToolTip="드래그로 전체 크기 조절" AutomationProperties.Name="위젯 크기 조절">
+  <Thumb x:Name="ScaleGrip" Visibility="Collapsed" Width="20" Height="20" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,4,4" Cursor="SizeNWSE" ToolTip="상세 창 크기 조절 · 글자 크기 유지" AutomationProperties.Name="상세 창 크기 조절">
     <Thumb.Template><ControlTemplate TargetType="Thumb"><Canvas Background="Transparent" Width="18" Height="18"><Line X1="3" Y1="15" X2="15" Y2="3" Stroke="{StaticResource Secondary}"/><Line X1="9" Y1="15" X2="15" Y2="9" Stroke="{StaticResource Secondary}"/></Canvas></ControlTemplate></Thumb.Template>
   </Thumb>
   </Grid>
@@ -208,7 +212,7 @@ if (-not $Preview -and -not $script:mutex.WaitOne(0)) { exit }
 '@
 $window = [Windows.Markup.XamlReader]::Load((New-Object Xml.XmlNodeReader $xaml))
 $script:controls = @{}
-@('Shell','Summary','SummaryBox','WidthGrip','ScaleGrip','TrackArea','Bar','RecommendationMarker','Countdown','Details','DetailsBox','Used','Remaining','Reset','Daily','Pace','Status','CloseButton','DetailDragArea','Comparison','BaselineLegend','UsageChart','ChartNote') | ForEach-Object { $script:controls[$_] = $window.FindName($_) }
+@('Shell','Summary','SummaryBox','LeftWidthGrip','WidthGrip','ScaleGrip','TrackArea','Bar','RecommendationMarker','Countdown','Details','DetailsBox','Used','Remaining','Reset','Daily','Pace','Status','CloseButton','DetailDragArea','Comparison','BaselineLegend','UsageChart','ChartNote') | ForEach-Object { $script:controls[$_] = $window.FindName($_) }
 foreach ($name in @('Daily','Pace')) { $script:controls[$name]=[Windows.Controls.TextBlock]::new() }
 . (Join-Path $root 'UsageChart.ps1')
 $area = [Windows.SystemParameters]::WorkArea
@@ -221,12 +225,17 @@ try {
     $window.Left=[double]$saved.left; $window.Top=[double]$saved.top
   }
   if($saved.placement -eq 'free'){$script:placementMode='free'}
-  foreach($pair in @(@('relativeX','relativeX',0,1),@('relativeY','relativeY',0,1),@('uiScale','uiScale',.75,2),@('compactWidth','collapsedWidth',240,640))) {
+  foreach($pair in @(@('relativeX','relativeX',0,1),@('relativeY','relativeY',0,1))) {
     $value=$saved.($pair[0])
     if($null -ne $value -and -not [double]::IsNaN([double]$value) -and -not [double]::IsInfinity([double]$value)) {
       Set-Variable -Name $pair[1] -Value ([Math]::Max([double]$pair[2],[Math]::Min([double]$pair[3],[double]$value))) -Scope Script
     }
   }
+  $oldScale=1.0
+  if($saved.version -lt 4 -and $saved.uiScale -gt 0){$oldScale=[Math]::Max(.75,[Math]::Min(2.0,[double]$saved.uiScale))}
+  if($null -ne $saved.compactWidth){$script:collapsedWidth=[UsageWidget.Sizing]::CompactWidth([double]$saved.compactWidth*$oldScale)}
+  $script:expandedWidth=[UsageWidget.Sizing]::DetailWidth($(if($saved.expandedWidth){[double]$saved.expandedWidth}else{480*$oldScale}))
+  $script:expandedHeight=[UsageWidget.Sizing]::DetailHeight($(if($saved.expandedHeight){[double]$saved.expandedHeight}else{292*$oldScale}))
 } catch {}
 
 function Get-DeviceScale {
@@ -237,11 +246,11 @@ function Get-DeviceScale {
 }
 function Save-DockAnchor {
   if($Preview){return}
-  @{version=3;edge=$script:dockEdge;position=$script:dockPosition;placement=$script:placementMode;relativeX=$script:relativeX;relativeY=$script:relativeY;uiScale=$script:uiScale;compactWidth=$script:collapsedWidth} | ConvertTo-Json | Set-Content -LiteralPath $settingsPath -Encoding UTF8
+  @{version=4;edge=$script:dockEdge;position=$script:dockPosition;placement=$script:placementMode;relativeX=$script:relativeX;relativeY=$script:relativeY;compactWidth=$script:collapsedWidth;expandedWidth=$script:expandedWidth;expandedHeight=$script:expandedHeight} | ConvertTo-Json | Set-Content -LiteralPath $settingsPath -Encoding UTF8
 }
 function Update-CompactMetrics {
-  $script:controls.Summary.Width=$script:collapsedWidth
-  $trackWidth=$script:collapsedWidth-166.0
+  $width=if($script:isExpanded){$script:collapsedWidth}else{$window.Width}
+  $trackWidth=[Math]::Max(40.0,$width-166.0)
   $script:controls.Summary.ColumnDefinitions[0].Width=[Windows.GridLength]::new($trackWidth)
   $quota=@($script:lastState.windows | Where-Object { $_.windowDurationMins -eq 10080 }) | Select-Object -First 1
   if($quota) {
@@ -252,11 +261,14 @@ function Update-CompactMetrics {
 }
 function Update-WidgetSkin {
   if($script:isExpanded) {
-    $s=$window.Width/480.0
-    $script:controls.Shell.Padding=[Windows.Thickness]::new(14*$s,10*$s,14*$s,10*$s)
-    $script:controls.Shell.BorderThickness=[Windows.Thickness]::new($s)
-    $script:controls.Shell.CornerRadius=[Windows.CornerRadius]::new(12*$s)
+    $script:controls.Shell.Padding=[Windows.Thickness]::new(14,10,14,10)
+    $script:controls.Shell.BorderThickness=[Windows.Thickness]::new(1)
+    $script:controls.Shell.CornerRadius=[Windows.CornerRadius]::new(12)
+    $script:controls.UsageChart.Width=[Math]::Max(200.0,$window.Width-30)
+    $script:controls.UsageChart.Height=[Math]::Max(60.0,$window.Height-142)
+    if($script:lastState){Update-UsageChart $script:lastState}
   }
+  Update-CompactMetrics
 }
 function Set-WindowBox($box,[double]$scale) {
   $window.Width=$box.Width/$scale; $window.Height=$box.Height/$scale
@@ -266,32 +278,34 @@ function Set-WindowBox($box,[double]$scale) {
   }
 }
 function Apply-WidgetLayout {
-  Update-CompactMetrics
+  $window.MinWidth=if($script:isExpanded){420.0}else{240.0}
+  $window.MinHeight=if($script:isExpanded){292.0}else{20.0}
+  if(-not $Preview -and $script:hostBox){$device=Get-DeviceScale;$window.MinWidth=[Math]::Min($window.MinWidth,$script:hostBox.Width/$device);$window.MinHeight=[Math]::Min($window.MinHeight,$script:hostBox.Height/$device)}
   if($script:skinExpanded -ne $script:isExpanded) {
    if($script:isExpanded) {
     $script:controls.Shell.Background=$window.Resources['Surface']; $script:controls.Shell.BorderBrush=$window.Resources['SubtleBorder']
     $script:controls.Shell.BorderThickness=[Windows.Thickness]::new(1); $script:controls.Shell.CornerRadius=[Windows.CornerRadius]::new(12)
     $script:controls.Shell.Padding=[Windows.Thickness]::new(14,10,14,10)
-    $script:controls.SummaryBox.Visibility='Collapsed'; $script:controls.DetailsBox.Visibility='Visible';$script:controls.ScaleGrip.Visibility='Visible';$script:controls.WidthGrip.Visibility='Collapsed'
+    $script:controls.SummaryBox.Visibility='Collapsed'; $script:controls.DetailsBox.Visibility='Visible';$script:controls.ScaleGrip.Visibility='Visible';$script:controls.WidthGrip.Visibility='Collapsed';$script:controls.LeftWidthGrip.Visibility='Collapsed'
    } else {
     # Alpha 1 keeps the invisible 20px input strip easy to hover and drag.
     $script:controls.Shell.Background='#01000000'; $script:controls.Shell.BorderBrush='Transparent'
     $script:controls.Shell.BorderThickness=[Windows.Thickness]::new(0); $script:controls.Shell.CornerRadius=[Windows.CornerRadius]::new(0)
     $script:controls.Shell.Padding=[Windows.Thickness]::new(0)
-    $script:controls.DetailsBox.Visibility='Collapsed'; $script:controls.SummaryBox.Visibility='Visible';$script:controls.ScaleGrip.Visibility='Collapsed';$script:controls.WidthGrip.Visibility='Visible'
+    $script:controls.DetailsBox.Visibility='Collapsed'; $script:controls.SummaryBox.Visibility='Visible';$script:controls.ScaleGrip.Visibility='Collapsed';$script:controls.WidthGrip.Visibility='Visible';$script:controls.LeftWidthGrip.Visibility='Visible'
    }
    $script:skinExpanded=$script:isExpanded
   }
   if($Preview) {
-    if($script:isExpanded){$window.Width=$script:expandedWidth*$script:uiScale;$window.Height=$script:expandedHeight*$script:uiScale}
-    else{$window.Width=$script:collapsedWidth*$script:uiScale;$window.Height=$script:collapsedHeight*$script:uiScale}
+    if($script:isExpanded){$window.Width=$script:expandedWidth;$window.Height=$script:expandedHeight}
+    else{$window.Width=$script:collapsedWidth;$window.Height=$script:collapsedHeight}
     Update-WidgetSkin
     return
   }
   if(-not $script:hostBox -or $script:dragging){return}
   $scale=Get-DeviceScale
-  $w=[Math]::Min($script:hostBox.Width,$script:collapsedWidth*$script:uiScale*$scale)
-  $h=[Math]::Min($script:hostBox.Height,$script:collapsedHeight*$script:uiScale*$scale)
+  $w=[Math]::Min($script:hostBox.Width,$script:collapsedWidth*$scale)
+  $h=[Math]::Min($script:hostBox.Height,$script:collapsedHeight*$scale)
   if($script:placementMode -eq 'free') {
     $small=[UsageWidget.Placement]::Free($script:hostBox,$w,$h,$script:relativeX,$script:relativeY,10*$scale)
     $script:dockEdge=([UsageWidget.Placement]::Infer($script:hostBox,$small)).Edge
@@ -301,9 +315,10 @@ function Apply-WidgetLayout {
   if($safe.Width -ge $small.Width -and $safe.Height -ge $small.Height){$small=[UsageWidget.Placement]::Fit($small,$safe)}
   $script:compactBox=$small
   if($script:isExpanded) {
-    $big=[UsageWidget.Placement]::Hover($script:hostBox,$work,$small,$script:expandedWidth*$script:uiScale*$scale,$script:expandedHeight*$script:uiScale*$scale,$script:dockEdge)
+    $big=[UsageWidget.Placement]::Hover($script:hostBox,$work,$small,$script:expandedWidth*$scale,$script:expandedHeight*$scale,$script:dockEdge)
     $script:openingDirection=$big.Direction
     if($script:hoverPoint){$big=[UsageWidget.Placement]::KeepPointer($big,$safe,$script:hoverPoint.X,$script:hoverPoint.Y)}
+    if($script:expandedAnchor){$big=[UsageWidget.Placement]::Free($safe,$big.Width,$big.Height,$script:expandedAnchor.X,$script:expandedAnchor.Y,0)}
     Set-WindowBox $big $scale
   } else {Set-WindowBox $small $scale}
   Update-WidgetSkin
@@ -312,11 +327,13 @@ function Set-Expanded([bool]$value) {
   if($script:dragging -or ($script:widgetMenu -and $script:widgetMenu.IsOpen)){return}
   if($value -eq $script:isExpanded){return}
   $script:hoverPoint=$null
+  $script:expandedAnchor=$null
   if($value -and -not $Preview -and $window.IsVisible -and $window.IsMouseOver){$script:hoverPoint=$window.PointToScreen([Windows.Input.Mouse]::GetPosition($window))}
   $script:isExpanded=$value; Apply-WidgetLayout
 }
 function Move-Widget {
   if($Preview){return}
+  $script:expandedAnchor=$null
   $enterTimer.Stop();$leaveTimer.Stop()
   $before=[UsageWindowNative]::Bounds($script:windowHandle)
   $script:dragging=$true
@@ -334,65 +351,100 @@ function Move-Widget {
 }
 $enterTimer=[Windows.Threading.DispatcherTimer]::new()
 $enterTimer.Interval=[TimeSpan]::FromMilliseconds(180)
-$enterTimer.Add_Tick({ $enterTimer.Stop(); if ($window.IsMouseOver) { Set-Expanded $true } })
+$enterTimer.Add_Tick({ $enterTimer.Stop(); if ($window.IsMouseOver -and -not (Test-ResizeEdgeHovered)) { Set-Expanded $true } })
 $leaveTimer=[Windows.Threading.DispatcherTimer]::new()
 $leaveTimer.Interval=[TimeSpan]::FromMilliseconds(280)
 $leaveTimer.Add_Tick({ $leaveTimer.Stop(); if (-not $window.IsMouseOver) { Set-Expanded $false } })
 $window.Add_MouseEnter({ $leaveTimer.Stop(); $enterTimer.Start() })
 $window.Add_MouseLeave({ $enterTimer.Stop(); $leaveTimer.Start() })
-$script:controls.Summary.Add_MouseLeftButtonDown({ if(-not $script:controls.WidthGrip.IsMouseOver){Move-Widget} })
+$script:controls.Summary.Add_MouseLeftButtonDown({ Move-Widget })
 $script:controls.DetailDragArea.Add_MouseLeftButtonDown({ if($_.OriginalSource -isnot [Windows.Controls.Button] -and $_.OriginalSource -isnot [Windows.Shapes.Path]) { Move-Widget } })
 $script:controls.CloseButton.Add_Click({ $window.Close() })
-function Set-WidgetScale([double]$value) {
+function Set-WidgetWidth([double]$value) {
   if([double]::IsNaN($value) -or [double]::IsInfinity($value)){return}
-  $script:uiScale=[Math]::Max(.75,[Math]::Min(2.0,$value))
+  $next=[UsageWidget.Sizing]::CompactWidth($value)
+  $script:expandedWidth=[UsageWidget.Sizing]::DetailWidth($script:expandedWidth+$next-$script:collapsedWidth)
+  $script:collapsedWidth=$next
   Apply-WidgetLayout;Save-DockAnchor
 }
-function Start-WidgetResize {
+function Set-WidgetPreset([double]$width) {
+  $script:collapsedWidth=[UsageWidget.Sizing]::CompactWidth($width)
+  $script:expandedWidth=if($width -le 240){420.0}else{[UsageWidget.Sizing]::DetailWidth($width+210)}
+  $script:expandedHeight=292.0;$script:expandedAnchor=$null
+  Apply-WidgetLayout;Save-DockAnchor
+}
+function Test-ResizeEdgeHovered {return ($script:controls.WidthGrip.IsMouseOver -or $script:controls.LeftWidthGrip.IsMouseOver)}
+function Start-WidgetResize([bool]$left=$false) {
   $enterTimer.Stop();$leaveTimer.Stop();$script:dragging=$true
-  $script:resizeScale=$script:uiScale;$script:resizeWidth=$script:collapsedWidth
+  $script:resizeLeft=$left;$script:resizeWidth=$script:collapsedWidth
+  $script:resizeDetailWidth=$window.Width;$script:resizeDetailHeight=$window.Height
   $script:resizeX=0.0;$script:resizeY=0.0
+  if(-not $Preview){$script:resizePointer=[UsageWindowNative]::Cursor();$script:resizeBox=[UsageWindowNative]::Bounds($script:windowHandle)}
 }
 function Resize-Widget([double]$dx,[double]$dy,[bool]$whole) {
-  $script:resizeX+=$dx;$script:resizeY+=$dy
-  if($whole) {
-    $horizontal=$script:resizeX/480.0;$vertical=$script:resizeY/292.0
-    $change=if([Math]::Abs($horizontal) -ge [Math]::Abs($vertical)){$horizontal}else{$vertical}
-    $script:uiScale=[Math]::Max(.75,[Math]::Min(2.0,$script:resizeScale+$change))
-    $window.Width=480*$script:uiScale;$window.Height=292*$script:uiScale
-  } else {
-    $script:collapsedWidth=[Math]::Max(240.0,[Math]::Min(640.0,$script:resizeWidth+$script:resizeX/$script:uiScale))
-    $window.Width=$script:collapsedWidth*$script:uiScale;$window.Height=20*$script:uiScale
+  if($Preview){$script:resizeX+=$dx;$script:resizeY+=$dy}
+  else{
+    $pointer=[UsageWindowNative]::Cursor();$device=Get-DeviceScale
+    $script:resizeX=($pointer.X-$script:resizePointer.X)/$device;$script:resizeY=($pointer.Y-$script:resizePointer.Y)/$device
   }
-  Update-CompactMetrics;Update-WidgetSkin
+  if($whole) {
+    $script:expandedWidth=[UsageWidget.Sizing]::DetailWidth($script:resizeDetailWidth+$script:resizeX)
+    $script:expandedHeight=[UsageWidget.Sizing]::DetailHeight($script:resizeDetailHeight+$script:resizeY)
+    $script:collapsedWidth=[UsageWidget.Sizing]::CompactWidth($script:resizeWidth+$script:resizeX)
+    $width=$script:expandedWidth;$height=$script:expandedHeight
+  } else {
+    $delta=if($script:resizeLeft){-$script:resizeX}else{$script:resizeX}
+    $script:collapsedWidth=[UsageWidget.Sizing]::CompactWidth($script:resizeWidth+$delta)
+    $width=$script:collapsedWidth;$height=20.0
+  }
+  if($Preview){$window.Width=$width;$window.Height=$height}
+  else{
+    $device=Get-DeviceScale
+    $x=if($script:resizeLeft -and -not $whole){$script:resizeBox.Right-$width*$device}else{$script:resizeBox.Left}
+    $box=[UsageWidget.Box]::new($x,$script:resizeBox.Top,$width*$device,$height*$device)
+    if($script:hostBox){$box=[UsageWidget.Placement]::Fit($box,$script:hostBox)}
+    Set-WindowBox $box $device
+  }
+  Update-WidgetSkin
 }
 function Complete-WidgetResize {
   $script:dragging=$false
-  if($script:placementMode -eq 'free' -and $script:hostBox -and $script:compactBox) {
+  if(-not $Preview -and $script:hostBox -and $script:compactBox) {
     $scale=Get-DeviceScale
-    $box=[UsageWidget.Box]::new($script:compactBox.Left,$script:compactBox.Top,$script:collapsedWidth*$script:uiScale*$scale,20*$script:uiScale*$scale)
+    $actual=[UsageWindowNative]::Bounds($script:windowHandle)
+    $box=if($script:isExpanded){[UsageWidget.Box]::new($script:compactBox.Left,$script:compactBox.Top,$script:collapsedWidth*$scale,20*$scale)}else{$actual}
     $anchor=[UsageWidget.Placement]::InferFree($script:hostBox,$box,10*$scale)
-    $script:relativeX=$anchor.X;$script:relativeY=$anchor.Y
+    $script:placementMode='free';$script:relativeX=$anchor.X;$script:relativeY=$anchor.Y
+    if($script:isExpanded){
+      $work=[UsageWindowNative]::MonitorWork($actual.Left,$actual.Top)
+      $script:expandedAnchor=[UsageWidget.Placement]::InferFree([UsageWidget.Placement]::Intersect($script:hostBox,$work),$actual,0)
+      $script:hoverPoint=$null
+    }
   }
   Apply-WidgetLayout;Save-DockAnchor
   if(-not $window.IsMouseOver){$leaveTimer.Start()}
 }
-foreach($name in @('WidthGrip','ScaleGrip')) {
-  $script:controls[$name].Add_DragStarted({Start-WidgetResize})
+foreach($name in @('WidthGrip','LeftWidthGrip','ScaleGrip')) {
+  $script:controls[$name].Add_DragStarted({param($sender,$e) Start-WidgetResize ($sender.Name -eq 'LeftWidthGrip')})
   $script:controls[$name].Add_DragCompleted({Complete-WidgetResize})
 }
+foreach($name in @('WidthGrip','LeftWidthGrip')) {
+  $script:controls[$name].Add_MouseEnter({$enterTimer.Stop()})
+  $script:controls[$name].Add_MouseLeave({if($window.IsMouseOver -and -not $script:dragging){$enterTimer.Start()}})
+}
 $script:controls.WidthGrip.Add_DragDelta({Resize-Widget $_.HorizontalChange $_.VerticalChange $false})
+$script:controls.LeftWidthGrip.Add_DragDelta({Resize-Widget $_.HorizontalChange $_.VerticalChange $false})
 $script:controls.ScaleGrip.Add_DragDelta({Resize-Widget $_.HorizontalChange $_.VerticalChange $true})
 $window.Add_PreviewMouseWheel({
   if(([Windows.Input.Keyboard]::Modifiers -band [Windows.Input.ModifierKeys]::Control) -and -not $script:dragging) {
-    $enterTimer.Stop();$leaveTimer.Stop();Set-WidgetScale ($script:uiScale+[Math]::Sign($_.Delta)*.1);$_.Handled=$true
+    $enterTimer.Stop();$leaveTimer.Stop();Set-WidgetWidth ($script:collapsedWidth+[Math]::Sign($_.Delta)*20);$_.Handled=$true
   }
 })
 $script:widgetMenu=[Windows.Controls.ContextMenu]::new()
-$sizes=[Windows.Controls.MenuItem]::new();$sizes.Header='크기';[void]$script:widgetMenu.Items.Add($sizes)
-foreach($percent in @(75,100,125,150,200)) {
-  $item=[Windows.Controls.MenuItem]::new();$item.Header=([string]$percent+'%');$item.Tag=$percent/100.0
-  $item.Add_Click({param($sender,$eventArgs) Set-WidgetScale ([double]$sender.Tag)})
+$sizes=[Windows.Controls.MenuItem]::new();$sizes.Header='막대 길이';[void]$script:widgetMenu.Items.Add($sizes)
+foreach($preset in @(@(240,'최소 크기 (240 × 20)'),@(270,'기본 (270px)'),@(360,'넓게 (360px)'),@(480,'480px'),@(640,'최대 (640px)'))) {
+  $item=[Windows.Controls.MenuItem]::new();$item.Header=$preset[1];$item.Tag=$preset[0]
+  $item.Add_Click({param($sender,$eventArgs) Set-WidgetPreset ([double]$sender.Tag)})
   [void]$sizes.Items.Add($item)
 }
 foreach($edge in @(@('left','왼쪽에 붙이기'),@('right','오른쪽에 붙이기'),@('top','위에 붙이기'),@('bottom','아래에 붙이기'))) {
@@ -401,7 +453,7 @@ foreach($edge in @(@('left','왼쪽에 붙이기'),@('right','오른쪽에 붙�
   [void]$script:widgetMenu.Items.Add($item)
 }
 $resetItem=[Windows.Controls.MenuItem]::new();$resetItem.Header='크기와 위치 초기화'
-$resetItem.Add_Click({$script:collapsedWidth=270.0;$script:uiScale=1.0;$script:placementMode='dock';$script:dockEdge='top';$script:dockPosition=.9;Apply-WidgetLayout;Save-DockAnchor})
+$resetItem.Add_Click({$script:collapsedWidth=270.0;$script:expandedWidth=480.0;$script:expandedHeight=292.0;$script:expandedAnchor=$null;$script:placementMode='dock';$script:dockEdge='top';$script:dockPosition=.9;Apply-WidgetLayout;Save-DockAnchor})
 [void]$script:widgetMenu.Items.Add($resetItem)
 $window.ContextMenu=$script:widgetMenu
 $script:widgetMenu.Add_Opened({$enterTimer.Stop();$leaveTimer.Stop()})
@@ -498,27 +550,36 @@ if ($Preview) {
   Apply-WidgetLayout
   if($VerifyInteractions) {
     function Assert-UI($condition,$message){if(-not $condition){throw $message}}
-    $script:collapsedWidth=270.0;Set-WidgetScale 1.0
+    Set-WidgetPreset 270
     $script:controls.WidthGrip.RaiseEvent([Windows.Controls.Primitives.DragStartedEventArgs]::new(0,0))
     $script:controls.WidthGrip.RaiseEvent([Windows.Controls.Primitives.DragDeltaEventArgs]::new(130,0))
     $script:controls.WidthGrip.RaiseEvent([Windows.Controls.Primitives.DragCompletedEventArgs]::new(130,0,$false))
-    Assert-UI ($window.Width -eq 400 -and $script:controls.Summary.Width -eq 400) 'Width grip did not resize the strip'
+    Assert-UI ($window.Width -eq 400 -and $window.Height -eq 20 -and $script:controls.Summary.ColumnDefinitions[0].Width.Value -eq 234) 'Width grip did not give the added width to the bar'
+    Assert-UI ($script:controls.Countdown.FontSize -eq 12) 'Resizing changed the countdown font'
+    $sizes.Items[0].RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.MenuItem]::ClickEvent))
+    Assert-UI ($window.Width -eq 240 -and $window.Height -eq 20 -and $window.MinWidth -eq 240) 'Minimum-size preset failed'
+    $script:controls.LeftWidthGrip.RaiseEvent([Windows.Controls.Primitives.DragStartedEventArgs]::new(0,0))
+    $script:controls.LeftWidthGrip.RaiseEvent([Windows.Controls.Primitives.DragDeltaEventArgs]::new(-100,40))
+    $script:controls.LeftWidthGrip.RaiseEvent([Windows.Controls.Primitives.DragCompletedEventArgs]::new(-100,40,$false))
+    Assert-UI ($window.Width -eq 340 -and $window.Height -eq 20) 'Left grip failed or changed the strip height'
+    Set-WidgetPreset 270
     Set-Expanded $true
     $script:controls.ScaleGrip.RaiseEvent([Windows.Controls.Primitives.DragStartedEventArgs]::new(0,0))
     Set-Expanded $false
     Assert-UI $script:isExpanded 'Hover collapsed during resize'
     $script:controls.ScaleGrip.RaiseEvent([Windows.Controls.Primitives.DragDeltaEventArgs]::new(240,146))
     $script:controls.ScaleGrip.RaiseEvent([Windows.Controls.Primitives.DragCompletedEventArgs]::new(240,146,$false))
-    Assert-UI ($script:uiScale -eq 1.5 -and $window.Width -eq 720 -and $window.Height -eq 438) ("Corner grip did not scale the widget: scale=$script:uiScale size=$($window.Width)x$($window.Height) delta=$script:resizeX,$script:resizeY")
+    Assert-UI ($window.Width -eq 720 -and $window.Height -eq 438 -and $script:controls.Used.FontSize -eq 24) 'Corner resizing changed typography or failed to resize the graph'
+    Assert-UI ($script:controls.UsageChart.Width -eq 690 -and $script:controls.UsageChart.Height -eq 296) 'Chart did not fill the resized panel'
     Set-Expanded $false
-    Assert-UI ($window.Width -eq 600 -and $window.Height -eq 30) 'Compact view did not inherit scale'
-    Set-WidgetScale 9
-    Assert-UI ($script:uiScale -eq 2) 'Maximum scale was not clamped'
-    Set-WidgetScale .1
-    Assert-UI ($script:uiScale -eq .75) 'Minimum scale was not clamped'
+    Assert-UI ($window.Width -eq 510 -and $window.Height -eq 20) 'Panel resizing did not adjust the bar width with a fixed height'
+    Set-WidgetWidth 9999
+    Assert-UI ($window.Width -eq 640 -and $window.Height -eq 20) 'Maximum width was not clamped'
+    Set-WidgetWidth 1
+    Assert-UI ($window.Width -eq 240 -and $window.Height -eq 20) 'Minimum width was not clamped'
     $resetItem.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.MenuItem]::ClickEvent))
     Assert-UI ($window.Width -eq 270 -and $window.Height -eq 20 -and $script:placementMode -eq 'dock') 'Reset menu did not restore defaults'
-    Write-Output 'Widget interaction checks passed: width and corner drag events, hover guard, shared scale, scale bounds, reset menu'
+    Write-Output 'Widget interaction checks passed: both edge grips, fixed fonts and height, bar growth, minimum preset, panel resizing, width bounds, hover guard, reset'
   }
   if ($PreviewExpanded) { Set-Expanded $true }
   $visual=$window.Content
@@ -534,11 +595,14 @@ if ($Preview) {
   try { $encoder.Save($stream) } finally { $stream.Dispose() }
   Write-Output ('Preview: '+$PreviewPath)
   if ($Verify) {
-    $checks=@{RecommendationX=$script:controls.RecommendationMarker.Margin.Left;ActualBarWidth=$script:controls.Bar.Width;TrackWidth=$script:controls.Summary.ColumnDefinitions[0].Width.Value;UIScale=$script:uiScale;Placement=$script:placementMode;SummaryVisibility=[string]$script:controls.SummaryBox.Visibility;GraphShapes=$script:controls.UsageChart.Children.Count;Topmost=$window.Topmost;Expanded=$script:isExpanded;WindowWidth=$window.Width;WindowHeight=$window.Height;ShellBackground=[string]$script:controls.Shell.Background;ShellPadding=[string]$script:controls.Shell.Padding;DetailsVisibility=[string]$script:controls.DetailsBox.Visibility;ScaleGripWidth=$script:controls.ScaleGrip.ActualWidth;ScaleGripHeight=$script:controls.ScaleGrip.ActualHeight}
+    $checks=@{RecommendationX=$script:controls.RecommendationMarker.Margin.Left;ActualBarWidth=$script:controls.Bar.Width;TrackWidth=$script:controls.Summary.ColumnDefinitions[0].Width.Value;CountdownFontSize=$script:controls.Countdown.FontSize;UsageFontSize=$script:controls.Used.FontSize;ChartWidth=$script:controls.UsageChart.Width;ChartHeight=$script:controls.UsageChart.Height;Placement=$script:placementMode;SummaryVisibility=[string]$script:controls.SummaryBox.Visibility;GraphShapes=$script:controls.UsageChart.Children.Count;Topmost=$window.Topmost;Expanded=$script:isExpanded;WindowWidth=$window.Width;WindowHeight=$window.Height;MinimumWidth=$window.MinWidth;MinimumHeight=$window.MinHeight;ShellBackground=[string]$script:controls.Shell.Background;ShellPadding=[string]$script:controls.Shell.Padding;DetailsVisibility=[string]$script:controls.DetailsBox.Visibility;ScaleGripWidth=$script:controls.ScaleGrip.ActualWidth;ScaleGripHeight=$script:controls.ScaleGrip.ActualHeight}
     foreach ($name in @('Countdown','Used','Remaining','Reset','Comparison','ChartNote','Status')) {
       $c=$script:controls[$name]; $checks[$name]=@{text=$c.Text;width=$c.ActualWidth;height=$c.ActualHeight}
     }
     if($script:isExpanded){$gripPoint=$script:controls.ScaleGrip.TranslatePoint([Windows.Point]::new(0,0),$visual);$checks.GripLeft=$gripPoint.X;$checks.GripTop=$gripPoint.Y}
+    $fontControl=if($script:isExpanded){$script:controls.Used}else{$script:controls.Countdown}
+    $origin=$fontControl.TranslatePoint([Windows.Point]::new(0,0),$visual);$unit=$fontControl.TranslatePoint([Windows.Point]::new(1,0),$visual)
+    $checks.EffectiveFontSize=$fontControl.FontSize*[Math]::Abs($unit.X-$origin.X)
     $checks | ConvertTo-Json -Depth 4
   }
   exit

@@ -1,5 +1,13 @@
 using System;
 namespace UsageWidget {
+  public static class Sizing {
+    static double Limit(double v,double low,double high,double fallback) {
+      return double.IsNaN(v)||double.IsInfinity(v)?fallback:Math.Max(low,Math.Min(high,v));
+    }
+    public static double CompactWidth(double v) {return Limit(v,240,640,270);}
+    public static double DetailWidth(double v) {return Limit(v,420,960,480);}
+    public static double DetailHeight(double v) {return Limit(v,292,640,292);}
+  }
   public class Box {
     public double Left,Top,Width,Height;
     public double Right { get { return Left+Width; } }

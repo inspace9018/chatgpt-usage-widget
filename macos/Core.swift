@@ -51,20 +51,37 @@ func chartModel(samples: [UsageSample], quota: Quota, now: Double) -> ChartModel
 struct DockAnchor: Codable { var edge: String; var position: Double }
 struct WidgetLayout: Codable {
     var scale=1.0, compactWidth=270.0, relativeX=0.9, relativeY=1.0
+    var expandedWidth=480.0,expandedHeight=292.0,version=4
     var free=false
+    enum CodingKeys:String,CodingKey {case scale,compactWidth,relativeX,relativeY,expandedWidth,expandedHeight,version,free}
+    init() {}
+    init(from decoder:Decoder) throws {
+        let values=try decoder.container(keyedBy:CodingKeys.self)
+        let oldVersion=try values.decodeIfPresent(Int.self,forKey:.version) ?? 3
+        let oldScale=oldVersion<4 ? (try values.decodeIfPresent(Double.self,forKey:.scale) ?? 1):1
+        compactWidth=(try values.decodeIfPresent(Double.self,forKey:.compactWidth) ?? 270)*oldScale
+        expandedWidth=try values.decodeIfPresent(Double.self,forKey:.expandedWidth) ?? 480*oldScale
+        expandedHeight=try values.decodeIfPresent(Double.self,forKey:.expandedHeight) ?? 292*oldScale
+        relativeX=try values.decodeIfPresent(Double.self,forKey:.relativeX) ?? 0.9
+        relativeY=try values.decodeIfPresent(Double.self,forKey:.relativeY) ?? 1
+        free=try values.decodeIfPresent(Bool.self,forKey:.free) ?? false
+        validate()
+    }
     mutating func validate() {
-        scale=scale.isFinite ? bounded(scale,0.75,2):1
+        scale=1;version=4
         compactWidth=compactWidth.isFinite ? bounded(compactWidth,240,640):270
+        expandedWidth=expandedWidth.isFinite ? bounded(expandedWidth,420,960):480
+        expandedHeight=expandedHeight.isFinite ? bounded(expandedHeight,292,640):292
         relativeX=relativeX.isFinite ? bounded(relativeX):0.9
         relativeY=relativeY.isFinite ? bounded(relativeY):1
     }
 }
 enum WidgetPlacement {
-    static func free(host: CGRect, size: CGSize, x: Double, y: Double) -> CGRect {
-        fit(CGRect(x:host.minX+10+bounded(x)*max(0,host.width-20-size.width),y:host.minY+10+bounded(y)*max(0,host.height-20-size.height),width:size.width,height:size.height),in:host)
+    static func free(host: CGRect, size: CGSize, x: Double, y: Double, gap:Double=10) -> CGRect {
+        fit(CGRect(x:host.minX+gap+bounded(x)*max(0,host.width-2*gap-size.width),y:host.minY+gap+bounded(y)*max(0,host.height-2*gap-size.height),width:size.width,height:size.height),in:host)
     }
-    static func relative(host: CGRect, widget: CGRect) -> CGPoint {
-        CGPoint(x:bounded((widget.minX-host.minX-10)/max(1,host.width-20-widget.width)),y:bounded((widget.minY-host.minY-10)/max(1,host.height-20-widget.height)))
+    static func relative(host: CGRect, widget: CGRect, gap:Double=10) -> CGPoint {
+        CGPoint(x:bounded((widget.minX-host.minX-gap)/max(1,host.width-2*gap-widget.width)),y:bounded((widget.minY-host.minY-gap)/max(1,host.height-2*gap-widget.height)))
     }
     static func fit(_ rect: CGRect, in area: CGRect) -> CGRect {
         CGRect(x: bounded(rect.minX, area.minX, max(area.minX,area.maxX-rect.width)), y: bounded(rect.minY,area.minY,max(area.minY,area.maxY-rect.height)), width: rect.width, height: rect.height)
@@ -87,12 +104,11 @@ enum WidgetPlacement {
         let p=(edge == "left" || edge == "right") ? (widget.minY-host.minY)/max(1,host.height-widget.height) : (widget.minX-host.minX)/max(1,host.width-widget.width)
         return DockAnchor(edge:edge,position:bounded(p))
     }
-    static func hover(host: CGRect, work: CGRect, widget: CGRect, edge: String, scale requestedScale: Double=1, pointer: CGPoint?=nil) -> CGRect {
+    static func hover(host: CGRect, work: CGRect, widget: CGRect, edge: String, size requestedSize:CGSize=CGSize(width:480,height:292), pointer: CGPoint?=nil) -> CGRect {
         var safe=host.intersection(work)
         if safe.isNull || safe.isEmpty { safe=work }
         safe=safe.insetBy(dx:6,dy:6)
-        let scale=min(requestedScale,min(safe.width/480,safe.height/292))
-        let w=480*scale,h=292*scale
+        let w=min(requestedSize.width,safe.width),h=min(requestedSize.height,safe.height)
         var x=widget.midX-w/2, y=widget.maxY-h
         if edge == "left" { x=widget.minX }
         if edge == "right" { x=widget.maxX-w }
@@ -144,11 +160,13 @@ func runCoreTests() {
         precondition(abs(anchor.x-0.35)<0.001 && abs(anchor.y-0.6)<0.001,"Free placement did not round trip")
         let shifted=WidgetPlacement.free(host:host.offsetBy(dx:-1500,dy:300),size:size,x:0.35,y:0.6)
         precondition(abs(shifted.minX-box.minX+1500)<0.001 && abs(shifted.minY-box.minY-300)<0.001)
-        precondition(host.contains(WidgetPlacement.hover(host:host,work:host,widget:box,edge:"top",scale:scale)))
+        precondition(host.contains(WidgetPlacement.hover(host:host,work:host,widget:box,edge:"top",size:CGSize(width:480*scale,height:292*scale))))
     }
-    var invalid=WidgetLayout(scale:9,compactWidth:1,relativeX:-2,relativeY:3,free:true);invalid.validate()
-    precondition(invalid.scale==2 && invalid.compactWidth==240 && invalid.relativeX==0 && invalid.relativeY==1)
-    if let data=try? JSONEncoder().encode(invalid),let restored=try? JSONDecoder().decode(WidgetLayout.self,from:data){precondition(restored.free && restored.scale==2 && restored.compactWidth==240)}else{preconditionFailure("Layout persistence failed")}
+    var invalid=WidgetLayout();invalid.scale=9;invalid.compactWidth=1;invalid.expandedWidth=1;invalid.expandedHeight=1;invalid.relativeX = -2;invalid.relativeY=3;invalid.free=true;invalid.validate()
+    precondition(invalid.scale==1 && invalid.compactWidth==240 && invalid.expandedWidth==420 && invalid.expandedHeight==292 && invalid.relativeX==0 && invalid.relativeY==1)
+    if let data=try? JSONEncoder().encode(invalid),let restored=try? JSONDecoder().decode(WidgetLayout.self,from:data){precondition(restored.free && restored.scale==1 && restored.compactWidth==240)}else{preconditionFailure("Layout persistence failed")}
+    let legacy=Data("{\"compactWidth\":400,\"scale\":1.25,\"relativeX\":0.5,\"relativeY\":0.75,\"free\":true}".utf8)
+    if let migrated=try? JSONDecoder().decode(WidgetLayout.self,from:legacy){precondition(migrated.compactWidth==500 && migrated.expandedWidth==600 && migrated.scale==1 && migrated.version==4)}else{preconditionFailure("Legacy layout migration failed")}
     let wide=WidgetPlacement.free(host:host,size:CGSize(width:640,height:20),x:0.4,y:0.4)
     let pointer=CGPoint(x:wide.maxX-3,y:wide.midY)
     precondition(WidgetPlacement.hover(host:host,work:host,widget:wide,edge:"top",pointer:pointer).contains(pointer),"Wide strip hover lost pointer")
