@@ -2,12 +2,13 @@ import AppKit
 
 func resolveCodex() -> URL? {
     let fm=FileManager.default
+    let bundledPaths=["codex-cli/CodexCLI.app/Contents/MacOS/codex","codex-cli/bin/codex","codex","codex/codex","bin/codex"]
     var candidates:[String]=[]
     for app in NSWorkspace.shared.runningApplications where ["chatgpt","codex"].contains((app.localizedName ?? "").lowercased()) {
-        if let bundle=app.bundleURL { candidates += ["codex","codex/codex","bin/codex"].map { bundle.appendingPathComponent("Contents/Resources/"+$0).path } }
+        if let bundle=app.bundleURL { candidates += bundledPaths.map { bundle.appendingPathComponent("Contents/Resources/"+$0).path } }
     }
     for base in ["/Applications",fm.homeDirectoryForCurrentUser.appendingPathComponent("Applications").path] {
-        for app in ["ChatGPT.app","Codex.app"] { candidates += ["codex","codex/codex","bin/codex"].map { base+"/"+app+"/Contents/Resources/"+$0 } }
+        for app in ["ChatGPT.app","Codex.app"] { candidates += bundledPaths.map { base+"/"+app+"/Contents/Resources/"+$0 } }
     }
     if let selected=UserDefaults.standard.string(forKey:"codexPath") { candidates.insert(selected,at:0) }
     let paths=(ProcessInfo.processInfo.environment["PATH"] ?? "").split(separator:":").map(String.init)+["/opt/homebrew/bin","/usr/local/bin",fm.homeDirectoryForCurrentUser.appendingPathComponent(".npm-global/bin").path]

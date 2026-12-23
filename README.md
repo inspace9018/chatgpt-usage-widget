@@ -12,7 +12,7 @@ ChatGPT Work와 Codex의 주간 사용량을 작게 띄워두는 Windows·macOS 
 
 ## 다운로드하고 실행
 
-현재 저장소에는 Windows·macOS 앱 소스와 패키징 스크립트가 올라와 있습니다. GitHub 실행 파일 배포는 아직 준비 중입니다. Windows 포터블 패키지는 개발 환경에서 빌드와 자체 검사를 통과했으며, macOS 앱은 맥에서의 컴파일·실행 확인이 남아 있습니다.
+현재 저장소에는 Windows·macOS 앱 소스와 패키징 스크립트가 올라와 있습니다. GitHub 실행 파일 배포는 아직 준비 중입니다. Windows 포터블 패키지와 macOS Universal 앱·DMG·ZIP은 개발 기기에서 빌드와 자체 검사를 통과했습니다. 두 기기에서 실제 계정 조회와 자동 실행을 확인했으며, 맥에서는 크기·위치 설정의 재실행 후 복원도 확인했습니다. 맥의 실제 마우스 드래그와 Control+스크롤 조작은 아직 직접 검증하지 못했습니다.
 
 아래는 패키지를 빌드한 뒤 사용하는 방법입니다.
 
@@ -114,3 +114,10 @@ bash scripts/build-macos.sh
 ```
 
 결과 파일은 `dist` 폴더에 생깁니다. GitHub 자동 빌드 설정은 업로드 권한 확인이 남아 있어 현재 저장소에 포함하지 않았습니다.
+
+macOS 앱을 Applications 폴더에 설치한 뒤 로그인 자동 실행을 명령줄에서 등록하거나 상태를 확인할 수 있습니다(macOS 13 이상). `requiresApproval`이면 시스템 설정에서 사용자가 승인해야 합니다.
+
+```sh
+"$HOME/Applications/ChatGPT Usage Widget.app/Contents/MacOS/ChatGPTUsageWidget" --register-login
+"$HOME/Applications/ChatGPT Usage Widget.app/Contents/MacOS/ChatGPTUsageWidget" --login-status
+```

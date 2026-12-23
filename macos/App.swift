@@ -252,6 +252,21 @@ func renderAppIcon(to url:URL) throws {
     static func main(){
         let args=CommandLine.arguments
         if args.contains("--self-test"){runCoreTests();return}
+        if args.contains("--register-login") || args.contains("--login-status") {
+            guard #available(macOS 13.0,*) else { fputs("Login items require macOS 13 or later.\n",stderr);exit(1) }
+            let service=SMAppService.mainApp
+            if args.contains("--register-login") && (service.status == .notRegistered || service.status == .notFound) {
+                do {try service.register()} catch {fputs("Login registration failed: \(error.localizedDescription)\n",stderr);exit(1)}
+            }
+            switch service.status {
+            case .enabled: print("enabled")
+            case .requiresApproval: print("requiresApproval")
+            case .notRegistered: print("notRegistered")
+            case .notFound: print("notFound")
+            @unknown default: print("unknown")
+            }
+            return
+        }
         let app=NSApplication.shared;app.setActivationPolicy(.accessory)
         if let index=args.firstIndex(of:"--icon-output"),args.count>index+1{do{try renderAppIcon(to:URL(fileURLWithPath:args[index+1]))}catch{fputs("Icon failed: \(error)\n",stderr);exit(1)};return}
         if let index=args.firstIndex(of:"--smoke-output"),args.count>index+1{do{try renderSmokePreviews(to:URL(fileURLWithPath:args[index+1]));print("macOS previews rendered")}catch{fputs("Preview failed: \(error)\n",stderr);exit(1)};return}
