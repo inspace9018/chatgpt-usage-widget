@@ -5,6 +5,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const readline=require('node:readline');
 const {chartFor}=require('./usage-chart.cjs');
+const {quotaResets}=require('./reset-x.js');
 const {resolveCodexExecutable}=require('./codex-runtime.cjs');
 
 function createReader(options={}) {
@@ -73,7 +74,8 @@ function createReader(options={}) {
       }
       chart=chartFor(history.samples,weekly,time);
     }
-    return {status:'ok',source:'Codex / ChatGPT Work',updatedAt:timestamp(),checkedAt:timestamp(),windows,chart};
+    const resetEvents=quotaResets(history.samples,weekly && {at:time,...weekly});
+    return {status:'ok',source:'Codex / ChatGPT Work',updatedAt:timestamp(),checkedAt:timestamp(),windows,chart,resetEvents};
   }
   function accept(result) {lastGood=sanitize(result);publish(lastGood);}
   function connect() {

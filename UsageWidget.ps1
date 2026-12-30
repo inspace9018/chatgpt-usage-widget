@@ -84,6 +84,7 @@ $script:compactBox = $null
 $script:hostBox = $null
 $script:openingDirection = 'down'
 $script:expandedHeight = 292.0
+$script:evidenceHeight = 0.0
 $script:expandedWidth = 480.0
 $script:anchorLeft = 0.0
 $script:anchorTop = 0.0
@@ -161,36 +162,51 @@ if (-not $Preview -and -not $script:mutex.WaitOne(0)) { exit }
           <Border x:Name="RecommendationMarker" Background="{StaticResource Primary}" Width="2" Height="9" CornerRadius="1" HorizontalAlignment="Left" VerticalAlignment="Center"/>
         </Grid>
         <TextBlock x:Name="Countdown" Grid.Column="2" Text="사용량 연결 중" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12" Margin="0,0,7,0"/>
+        <Border x:Name="ResetPill" Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" Height="18" Visibility="Collapsed" Background="#402E14" CornerRadius="7" Margin="0,0,7,0" Padding="6,0">
+          <TextBlock x:Name="ResetPillText" VerticalAlignment="Center" FontSize="11" FontWeight="SemiBold" Foreground="#FFD18A"/>
+        </Border>
       </Grid>
       </Grid>
       <Grid x:Name="DetailsBox" Grid.Row="0" Visibility="Collapsed">
       <Grid x:Name="Details">
         <Grid.RowDefinitions>
-          <RowDefinition Height="26"/><RowDefinition Height="32"/><RowDefinition Height="22"/>
+          <RowDefinition Height="26"/><RowDefinition Height="Auto"/><RowDefinition Height="32"/><RowDefinition Height="22"/>
           <RowDefinition Height="*"/><RowDefinition Height="23"/><RowDefinition Height="17"/>
         </Grid.RowDefinitions>
         <Grid x:Name="DetailDragArea" Background="Transparent" Cursor="SizeAll">
           <TextBlock Text="주간 사용 흐름" Foreground="{StaticResource Secondary}" VerticalAlignment="Center"/>
+          <TextBlock x:Name="RecentReset" Visibility="Collapsed" Foreground="{StaticResource Secondary}" FontSize="11" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,34,0"/>
+          <Border x:Name="ResetDetail" HorizontalAlignment="Right" VerticalAlignment="Center" Height="20" Visibility="Collapsed" Background="#402E14" CornerRadius="7" Margin="0,0,34,0" Padding="7,0">
+            <TextBlock x:Name="ResetDetailText" VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold" Foreground="#FFD18A"/>
+          </Border>
           <Button x:Name="CloseButton" HorizontalAlignment="Right" ToolTip="위젯 닫기" AutomationProperties.Name="위젯 닫기">
             <Path Data="M 1,1 L 9,9 M 9,1 L 1,9" Stroke="{StaticResource Secondary}" StrokeThickness="1.2" Width="10" Height="10"/>
           </Button>
         </Grid>
-        <Grid Grid.Row="1">
+        <Border x:Name="ResetEvidence" Grid.Row="1" Visibility="Collapsed" Height="82" Margin="0,3" Padding="11,0,6,4" Background="#302920" CornerRadius="8">
+          <Grid>
+            <Grid.RowDefinitions><RowDefinition Height="27"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+            <TextBlock x:Name="EvidenceSource" Foreground="#FFD18A" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,86,0" TextTrimming="CharacterEllipsis"/>
+            <Button x:Name="EvidenceLink" HorizontalAlignment="Right" Foreground="#FFD18A" FontSize="11" FontWeight="SemiBold" Content="원문 열기 ↗" AutomationProperties.Name="리셋 예고 원문 열기"/>
+            <TextBlock x:Name="EvidenceQuote" Grid.Row="1" FontSize="12" LineHeight="16" LineStackingStrategy="BlockLineHeight" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"/>
+          </Grid>
+        </Border>
+        <Grid Grid.Row="2">
           <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
             <TextBlock x:Name="Used" Text="조회 중" FontSize="24" FontWeight="SemiBold"/>
             <TextBlock x:Name="Remaining" Foreground="{StaticResource Secondary}" Margin="9,10,0,0"/>
           </StackPanel>
           <TextBlock x:Name="Comparison" FontSize="11" Foreground="{StaticResource Secondary}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
         </Grid>
-        <StackPanel Grid.Row="2" Orientation="Horizontal" VerticalAlignment="Center">
+        <StackPanel Grid.Row="3" Orientation="Horizontal" VerticalAlignment="Center">
           <Line X1="0" X2="14" Y1="6" Y2="6" Stroke="#A67DF2" StrokeThickness="2" Width="14"/>
           <TextBlock Text="현재 사용량" FontSize="11" Foreground="{StaticResource Secondary}" Margin="5,0,16,0"/>
           <Line X1="0" X2="14" Y1="6" Y2="6" Stroke="#9F9F9F" StrokeThickness="1.4" Width="14"/>
           <TextBlock x:Name="BaselineLegend" Text="균등 기준" FontSize="11" Foreground="{StaticResource Secondary}" Margin="5,0,0,0"/>
         </StackPanel>
-        <Canvas x:Name="UsageChart" Grid.Row="3" Width="450" Height="150" HorizontalAlignment="Left"/>
-        <TextBlock x:Name="ChartNote" Grid.Row="4" FontSize="11" Foreground="{StaticResource Secondary}" VerticalAlignment="Center"/>
-        <Grid Grid.Row="5">
+        <Canvas x:Name="UsageChart" Grid.Row="4" Width="450" Height="150" HorizontalAlignment="Left"/>
+        <TextBlock x:Name="ChartNote" Grid.Row="5" FontSize="11" Foreground="{StaticResource Secondary}" VerticalAlignment="Center"/>
+        <Grid Grid.Row="6">
           <TextBlock x:Name="Status" FontSize="10" Foreground="{StaticResource Secondary}" TextTrimming="CharacterEllipsis"/>
           <TextBlock x:Name="Reset" HorizontalAlignment="Right" FontSize="10" Foreground="{StaticResource Secondary}"/>
         </Grid>
@@ -212,7 +228,7 @@ if (-not $Preview -and -not $script:mutex.WaitOne(0)) { exit }
 '@
 $window = [Windows.Markup.XamlReader]::Load((New-Object Xml.XmlNodeReader $xaml))
 $script:controls = @{}
-@('Shell','Summary','SummaryBox','LeftWidthGrip','WidthGrip','ScaleGrip','TrackArea','Bar','RecommendationMarker','Countdown','Details','DetailsBox','Used','Remaining','Reset','Daily','Pace','Status','CloseButton','DetailDragArea','Comparison','BaselineLegend','UsageChart','ChartNote') | ForEach-Object { $script:controls[$_] = $window.FindName($_) }
+@('Shell','Summary','SummaryBox','LeftWidthGrip','WidthGrip','ScaleGrip','TrackArea','Bar','RecommendationMarker','Countdown','ResetPill','ResetPillText','ResetDetail','ResetDetailText','ResetEvidence','EvidenceSource','EvidenceLink','EvidenceQuote','Details','DetailsBox','Used','Remaining','Reset','Daily','Pace','Status','CloseButton','DetailDragArea','Comparison','BaselineLegend','UsageChart','ChartNote') | ForEach-Object { $script:controls[$_] = $window.FindName($_) }
 foreach ($name in @('Daily','Pace')) { $script:controls[$name]=[Windows.Controls.TextBlock]::new() }
 . (Join-Path $root 'UsageChart.ps1')
 $area = [Windows.SystemParameters]::WorkArea
@@ -265,7 +281,7 @@ function Update-WidgetSkin {
     $script:controls.Shell.BorderThickness=[Windows.Thickness]::new(1)
     $script:controls.Shell.CornerRadius=[Windows.CornerRadius]::new(12)
     $script:controls.UsageChart.Width=[Math]::Max(200.0,$window.Width-30)
-    $script:controls.UsageChart.Height=[Math]::Max(60.0,$window.Height-142)
+    $script:controls.UsageChart.Height=[Math]::Max(60.0,$window.Height-142-$script:evidenceHeight)
     if($script:lastState){Update-UsageChart $script:lastState}
   }
   Update-CompactMetrics
@@ -297,7 +313,7 @@ function Apply-WidgetLayout {
    $script:skinExpanded=$script:isExpanded
   }
   if($Preview) {
-    if($script:isExpanded){$window.Width=$script:expandedWidth;$window.Height=$script:expandedHeight}
+    if($script:isExpanded){$window.Width=$script:expandedWidth;$window.Height=$script:expandedHeight+$script:evidenceHeight}
     else{$window.Width=$script:collapsedWidth;$window.Height=$script:collapsedHeight}
     Update-WidgetSkin
     return
@@ -315,7 +331,7 @@ function Apply-WidgetLayout {
   if($safe.Width -ge $small.Width -and $safe.Height -ge $small.Height){$small=[UsageWidget.Placement]::Fit($small,$safe)}
   $script:compactBox=$small
   if($script:isExpanded) {
-    $big=[UsageWidget.Placement]::Hover($script:hostBox,$work,$small,$script:expandedWidth*$scale,$script:expandedHeight*$scale,$script:dockEdge)
+    $big=[UsageWidget.Placement]::Hover($script:hostBox,$work,$small,$script:expandedWidth*$scale,($script:expandedHeight+$script:evidenceHeight)*$scale,$script:dockEdge)
     $script:openingDirection=$big.Direction
     if($script:hoverPoint){$big=[UsageWidget.Placement]::KeepPointer($big,$safe,$script:hoverPoint.X,$script:hoverPoint.Y)}
     if($script:expandedAnchor){$big=[UsageWidget.Placement]::Free($safe,$big.Width,$big.Height,$script:expandedAnchor.X,$script:expandedAnchor.Y,0)}
@@ -331,25 +347,68 @@ function Set-Expanded([bool]$value) {
   if($value -and -not $Preview -and $window.IsVisible -and $window.IsMouseOver){$script:hoverPoint=$window.PointToScreen([Windows.Input.Mouse]::GetPosition($window))}
   $script:isExpanded=$value; Apply-WidgetLayout
 }
-function Move-Widget {
-  if($Preview){return}
-  $script:expandedAnchor=$null
-  $enterTimer.Stop();$leaveTimer.Stop()
+# Never enter the native DragMove message loop. A queued press can arrive
+# after the user has released the button, especially during hover expansion.
+$script:moveState=$null
+function Start-WidgetMove($surface,$point) {
+  if($script:dragging -or !$script:hostBox -or !$window.IsVisible){return}
   $before=[UsageWindowNative]::Bounds($script:windowHandle)
+  $state=@{surface=$surface;point=$point;before=$before;moved=$false;scale=(Get-DeviceScale)}
+  # A remote desktop can decline WPF capture. Track the pointer only
+  # during this press in that case, and finish on release as usual.
+  if(!$surface.CaptureMouse()){$moveTimer.Start()}
+  $enterTimer.Stop();$leaveTimer.Stop()
+  $script:moveState=$state
   $script:dragging=$true
-  try{$window.DragMove()}finally{$script:dragging=$false}
-  $after=[UsageWindowNative]::Bounds($script:windowHandle)
-  if($script:hostBox) {
-    $box=$after
-    if($script:isExpanded -and $script:compactBox) {
-      $box=[UsageWidget.Box]::new($script:compactBox.Left+$after.Left-$before.Left,$script:compactBox.Top+$after.Top-$before.Top,$script:compactBox.Width,$script:compactBox.Height)
-    }
-    $anchor=[UsageWidget.Placement]::InferFree($script:hostBox,$box,10*(Get-DeviceScale))
-    $script:placementMode='free';$script:relativeX=$anchor.X;$script:relativeY=$anchor.Y;$script:anchorReady=$true
-    if($script:isExpanded){$work=[UsageWindowNative]::MonitorWork($after.Left,$after.Top);$script:expandedAnchor=[UsageWidget.Placement]::InferFree([UsageWidget.Placement]::Intersect($script:hostBox,$work),$after,0);$script:hoverPoint=$null}
-    Save-DockAnchor; Apply-WidgetLayout
-  }
 }
+function Step-WidgetMove($point) {
+  $move=$script:moveState
+  if(!$move){return}
+  $dx=$point.X-$move.point.X;$dy=$point.Y-$move.point.Y
+  if(!$move.moved){
+    if([Math]::Abs($dx) -lt [Windows.SystemParameters]::MinimumHorizontalDragDistance*$move.scale -and
+       [Math]::Abs($dy) -lt [Windows.SystemParameters]::MinimumVerticalDragDistance*$move.scale){return}
+    $move.moved=$true
+  }
+  $start=$move.before
+  $desired=[UsageWidget.Box]::new($start.Left+$dx,$start.Top+$dy,$start.Width,$start.Height)
+  $work=[UsageWindowNative]::MonitorWork($point.X,$point.Y)
+  $area=[UsageWidget.Placement]::Intersect($script:hostBox,$work)
+  if($area.Width -lt $start.Width -or $area.Height -lt $start.Height){$area=$script:hostBox}
+  $box=[UsageWidget.Placement]::Fit($desired,$area)
+  [void][UsageWindowNative]::SetWindowPos($script:windowHandle,[IntPtr]::Zero,[int][Math]::Round($box.Left),[int][Math]::Round($box.Top),0,0,21)
+}
+function Complete-WidgetMove([bool]$cancel=$false) {
+  $move=$script:moveState
+  if(!$move){return}
+  # Clear first: ReleaseMouseCapture synchronously raises LostMouseCapture.
+  $script:moveState=$null
+  $moveTimer.Stop()
+  $script:dragging=$false
+  if($move.surface.IsMouseCaptured){$move.surface.ReleaseMouseCapture()}
+  if(!$window.IsMouseOver){$leaveTimer.Start()}
+  if(!$move.moved){return}
+  if($cancel -or !$script:hostBox){Apply-WidgetLayout;return}
+  $after=[UsageWindowNative]::Bounds($script:windowHandle)
+  $box=$after
+  if($script:isExpanded -and $script:compactBox) {
+    $before=$move.before
+    $box=[UsageWidget.Box]::new($script:compactBox.Left+$after.Left-$before.Left,$script:compactBox.Top+$after.Top-$before.Top,$script:compactBox.Width,$script:compactBox.Height)
+    $work=[UsageWindowNative]::MonitorWork($after.Left,$after.Top)
+    $script:expandedAnchor=[UsageWidget.Placement]::InferFree([UsageWidget.Placement]::Intersect($script:hostBox,$work),$after,0)
+    $script:hoverPoint=$null
+  }
+  $anchor=[UsageWidget.Placement]::InferFree($script:hostBox,$box,10*(Get-DeviceScale))
+  $script:placementMode='free';$script:relativeX=$anchor.X;$script:relativeY=$anchor.Y;$script:anchorReady=$true
+  Apply-WidgetLayout;Save-DockAnchor
+}
+$moveTimer=[Windows.Threading.DispatcherTimer]::new()
+$moveTimer.Interval=[TimeSpan]::FromMilliseconds(16)
+$moveTimer.Add_Tick({
+  if(!$script:moveState){$moveTimer.Stop();return}
+  if([Windows.Input.Mouse]::LeftButton -ne 'Pressed'){Complete-WidgetMove;return}
+  Step-WidgetMove ([UsageWindowNative]::Cursor())
+})
 $enterTimer=[Windows.Threading.DispatcherTimer]::new()
 $enterTimer.Interval=[TimeSpan]::FromMilliseconds(180)
 $enterTimer.Add_Tick({ $enterTimer.Stop(); if ($window.IsMouseOver -and -not (Test-ResizeEdgeHovered)) { Set-Expanded $true } })
@@ -358,9 +417,34 @@ $leaveTimer.Interval=[TimeSpan]::FromMilliseconds(280)
 $leaveTimer.Add_Tick({ $leaveTimer.Stop(); if (-not $window.IsMouseOver) { Set-Expanded $false } })
 $window.Add_MouseEnter({ $leaveTimer.Stop(); $enterTimer.Start() })
 $window.Add_MouseLeave({ $enterTimer.Stop(); $leaveTimer.Start() })
-$script:controls.Summary.Add_MouseLeftButtonDown({ Move-Widget })
-$script:controls.DetailDragArea.Add_MouseLeftButtonDown({ if($_.OriginalSource -isnot [Windows.Controls.Button] -and $_.OriginalSource -isnot [Windows.Shapes.Path]) { Move-Widget } })
-$script:controls.CloseButton.Add_Click({ $window.Close() })
+foreach($surface in @($script:controls.Summary,$script:controls.DetailDragArea)){
+  $surface.Add_MouseLeftButtonDown({
+    param($sender,$e)
+    if($Preview -or $script:controls.CloseButton.IsMouseOver -or $e.LeftButton -ne 'Pressed'){return}
+    Start-WidgetMove $sender ([UsageWindowNative]::Cursor())
+    if($script:moveState){$e.Handled=$true}
+  })
+  $surface.Add_MouseMove({
+    param($sender,$e)
+    if(!$script:moveState){return}
+    if($e.LeftButton -ne 'Pressed'){Complete-WidgetMove;return}
+    Step-WidgetMove ([UsageWindowNative]::Cursor())
+  })
+  $surface.Add_MouseLeftButtonUp({
+    param($sender,$e)
+    if($script:moveState){$e.Handled=$true;Complete-WidgetMove}
+  })
+  $surface.Add_LostMouseCapture({if($script:moveState){Complete-WidgetMove $true}})
+}
+$script:controls.CloseButton.Add_Click({
+  if($Preview){return}
+  # Tell the watcher to respect an explicit close for the current host.
+  try{
+    $signal=[Threading.EventWaitHandle]::OpenExisting('Local\ChatGPTUsageWidgetUserClose')
+    try{[void]$signal.Set()}finally{$signal.Dispose()}
+  }catch [Threading.WaitHandleCannotBeOpenedException]{}
+  $window.Close()
+})
 function Set-WidgetWidth([double]$value) {
   if([double]::IsNaN($value) -or [double]::IsInfinity($value)){return}
   $next=[UsageWidget.Sizing]::CompactWidth($value)
@@ -378,7 +462,7 @@ function Test-ResizeEdgeHovered {return ($script:controls.WidthGrip.IsMouseOver 
 function Start-WidgetResize([bool]$left=$false) {
   $enterTimer.Stop();$leaveTimer.Stop();$script:dragging=$true
   $script:resizeLeft=$left;$script:resizeWidth=$script:collapsedWidth
-  $script:resizeDetailWidth=$window.Width;$script:resizeDetailHeight=$window.Height
+  $script:resizeDetailWidth=$window.Width;$script:resizeDetailHeight=$window.Height-$script:evidenceHeight
   $script:resizeX=0.0;$script:resizeY=0.0
   if(-not $Preview){$script:resizePointer=[UsageWindowNative]::Cursor();$script:resizeBox=[UsageWindowNative]::Bounds($script:windowHandle)}
 }
@@ -392,7 +476,7 @@ function Resize-Widget([double]$dx,[double]$dy,[bool]$whole) {
     $script:expandedWidth=[UsageWidget.Sizing]::DetailWidth($script:resizeDetailWidth+$script:resizeX)
     $script:expandedHeight=[UsageWidget.Sizing]::DetailHeight($script:resizeDetailHeight+$script:resizeY)
     $script:collapsedWidth=[UsageWidget.Sizing]::CompactWidth($script:resizeWidth+$script:resizeX)
-    $width=$script:expandedWidth;$height=$script:expandedHeight
+    $width=$script:expandedWidth;$height=$script:expandedHeight+$script:evidenceHeight
   } else {
     $delta=if($script:resizeLeft){-$script:resizeX}else{$script:resizeX}
     $script:collapsedWidth=[UsageWidget.Sizing]::CompactWidth($script:resizeWidth+$delta)
@@ -456,14 +540,55 @@ foreach($edge in @(@('left','왼쪽에 붙이기'),@('right','오른쪽에 붙�
 $resetItem=[Windows.Controls.MenuItem]::new();$resetItem.Header='크기와 위치 초기화'
 $resetItem.Add_Click({$script:collapsedWidth=270.0;$script:expandedWidth=480.0;$script:expandedHeight=292.0;$script:expandedAnchor=$null;$script:placementMode='dock';$script:dockEdge='top';$script:dockPosition=.9;Apply-WidgetLayout;Save-DockAnchor})
 [void]$script:widgetMenu.Items.Add($resetItem)
+. (Join-Path $root 'ResetAlerts.ps1')
+$script:controls.RecentReset=$window.FindName('RecentReset')
 $window.ContextMenu=$script:widgetMenu
 $script:widgetMenu.Add_Opened({$enterTimer.Stop();$leaveTimer.Stop()})
 $script:widgetMenu.Add_Closed({if(-not $window.IsMouseOver){$leaveTimer.Start()}})
 $window.Add_KeyDown({
-  if ($_.Key -eq 'Escape') { Set-Expanded $false; [Windows.Input.Keyboard]::ClearFocus() }
+  if ($_.Key -eq 'Escape') { Complete-WidgetMove $true;Set-Expanded $false; [Windows.Input.Keyboard]::ClearFocus() }
   elseif ($_.Key -eq 'Enter' -or $_.Key -eq 'Space') { Set-Expanded (-not $script:isExpanded) }
 })
 
+# The compact text and the chart header share the announcement, independently
+# of whether its temporary banner has been dismissed or marked as read.
+$script:controls.EvidenceLink.Add_Click({
+  if($script:resetPrefs.enabled -and $script:resetPrefs.latest.expires -gt [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()){Open-ResetNews}
+})
+function Update-ResetIndicator {
+  $notice=$script:resetPrefs.latest
+  $visible=$script:resetPrefs.enabled -and $notice -and $notice.expires -gt [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+  if($visible){
+    $text=if($notice.banked){'리셋권 지급 예고'}else{'비정기 리셋 예고'}
+    if($notice.quote -match '^한국 (\d{1,2}/\d{1,2}(?: \d{2}:\d{2}(?:까지|경)?|~\d{1,2}/\d{1,2})) · '){
+      $kind=if($notice.banked){'리셋권 예고'}else{'리셋 예고'}
+      $text="$kind $($Matches[1])"
+    }
+    $script:controls.ResetPillText.Text=$text
+    $script:controls.ResetDetailText.Text=$text
+    $source=if($notice.source -eq 'x'){'X · @thsottiaux'}else{'OpenAI 개발자 커뮤니티'}
+    $published=[DateTimeOffset]::FromUnixTimeMilliseconds([long]$notice.at).ToOffset([TimeSpan]::FromHours(9)).ToString('M/d HH:mm',[Globalization.CultureInfo]::InvariantCulture)
+    $script:controls.EvidenceSource.Text="$source · $published KST 게시"
+    $timing='시각 미정'
+    $excerpt=$notice.quote
+    if($notice.quote -match '^(한국 [^·]+(?: · 시각 미정 [^·]+)?) · (.+)$'){
+      $timing=$Matches[1];$excerpt=$Matches[2]
+    }
+    if($notice.evidence){$excerpt=$notice.evidence}
+    $script:controls.EvidenceQuote.Text=$timing+[Environment]::NewLine+[char]0x201C+$excerpt+[char]0x201D
+    $script:controls.EvidenceQuote.ToolTip=$excerpt
+    $script:controls.ResetDetail.ToolTip=$notice.quote
+  }
+  $script:controls.ResetPill.Visibility=if($visible){'Visible'}else{'Collapsed'}
+  if(!$visible -and $script:resetPrefs.history.Count){
+    $script:controls.RecentReset.Text='최근 리셋 '+(Format-ResetEvent $script:resetPrefs.history[0])
+    $script:controls.RecentReset.Visibility='Visible'
+  }else{$script:controls.RecentReset.Visibility='Collapsed'}
+  $script:controls.ResetDetail.Visibility=$script:controls.ResetPill.Visibility
+  $script:controls.ResetEvidence.Visibility=$script:controls.ResetPill.Visibility
+  $script:evidenceHeight=if($visible){88.0}else{0.0}
+  $script:controls.Countdown.Visibility=if($visible){'Collapsed'}else{'Visible'}
+}
 function Update-Usage {
   try { $script:lastState = Get-Content -LiteralPath $statePath -Raw -Encoding UTF8 | ConvertFrom-Json } catch {}
   $s=$script:lastState
@@ -497,7 +622,7 @@ function Update-Usage {
   } else { $script:controls.Countdown.Text=('초기화까지 {0}분' -f [Math]::Ceiling($secondsLeft/60.0)) }
   $kst=[TimeZoneInfo]::FindSystemTimeZoneById('Korea Standard Time')
   $resetKst=[TimeZoneInfo]::ConvertTime([DateTimeOffset]::FromUnixTimeSeconds([long]$quota.resetsAt),$kst)
-  $script:controls.Reset.Text='초기화 '+$resetKst.ToString('M/d HH:mm',[Globalization.CultureInfo]::InvariantCulture)+' KST'
+  $script:controls.Reset.Text='주간 초기화 '+$resetKst.ToString('M/d HH:mm',[Globalization.CultureInfo]::InvariantCulture)+' KST'
   $script:controls.Pace.Foreground=$window.Resources['Secondary']
   if ($secondsLeft -le 0) {
     $script:controls.Daily.Text='갱신 대기'; $script:controls.Pace.Text='새 주간 한도를 확인하고 있습니다.'
@@ -524,7 +649,9 @@ function Update-Usage {
 }
 
 function Update-Owner {
-  if($Preview -or $script:dragging){return}
+  if($Preview){return}
+  if($script:moveState -and [Windows.Input.Mouse]::LeftButton -ne 'Pressed'){Complete-WidgetMove}
+  if($script:dragging){return}
   $owner=[UsageWindowNative]::FindOwner($script:ownerHandle)
   if($owner -eq [IntPtr]::Zero){if($window.IsVisible){$window.Hide()};return}
   if($owner -ne $script:ownerHandle) {
@@ -547,6 +674,7 @@ function Update-Owner {
 }
 
 if ($Preview) {
+  Update-ResetIndicator
   Update-Usage
   Apply-WidgetLayout
   if($VerifyInteractions) {
@@ -559,6 +687,30 @@ if ($Preview) {
     Assert-UI ($script:controls.Countdown.FontSize -eq 12) 'Resizing changed the countdown font'
     $sizes.Items[0].RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.MenuItem]::ClickEvent))
     Assert-UI ($window.Width -eq 240 -and $window.Height -eq 20 -and $window.MinWidth -eq 240) 'Minimum-size preset failed'
+    $originalPrefs=$script:resetPrefs
+    $sample=[pscustomobject]@{expires=([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()+60000);banked=$false;quote='한국 12/31 23:59까지 · Demo'}
+    $script:resetPrefs=[pscustomobject]@{enabled=$true;latest=$sample;unread=$false}
+    Update-ResetIndicator
+    $script:controls.ResetPillText.Measure([Windows.Size]::new(500,20))
+    Assert-UI ($script:controls.ResetPillText.DesiredSize.Width -le 133) 'Long time label clipped'
+    Assert-UI ($script:controls.ResetPillText.Text -eq '리셋 예고 12/31 23:59까지' -and $script:controls.Countdown.Visibility -eq 'Collapsed' -and $script:controls.ResetDetail.Visibility -eq 'Visible') 'Read notice should remain on strip and chart'
+    $sample.quote='한국 12/29~12/30 · 시각 미정 (미 서부 12/29) · We will reset again tomorrow'
+    $sample|Add-Member -NotePropertyMembers @{source='x';at=1798505885000;evidence='@user We will reset again tomorrow'}
+    Update-ResetIndicator
+    Assert-UI ($script:controls.ResetPillText.Text -eq '리셋 예고 12/29~12/30') 'Day-only reset range missing'
+    Set-Expanded $true
+    $window.UpdateLayout()
+    Assert-UI ($window.Height -eq 380 -and $script:controls.UsageChart.Height -eq 150 -and $script:controls.ResetEvidence.Visibility -eq 'Visible') 'Evidence changed chart height'
+    Assert-UI ($script:controls.EvidenceSource.Text -eq 'X · @thsottiaux · 12/29 09:58 KST 게시' -and $script:controls.EvidenceQuote.Text.Contains('@user We will reset again tomorrow') -and $script:controls.EvidenceQuote.Text.Contains('시각 미정')) 'Missing evidence'
+    Set-Expanded $false
+    $sample.quote='No deadline';$sample.banked=$true
+    Update-ResetIndicator
+    Assert-UI ($script:controls.ResetPillText.Text -eq '리셋권 지급 예고') 'Retention time leaked into badge'
+    $script:resetPrefs.enabled=$false;Update-ResetIndicator
+    Assert-UI ($script:controls.ResetPill.Visibility -eq 'Collapsed') 'Disabled notice still visible'
+    $script:resetPrefs.enabled=$true;$sample.expires=0;Update-ResetIndicator
+    Assert-UI ($script:controls.ResetDetail.Visibility -eq 'Collapsed' -and $script:controls.Countdown.Visibility -eq 'Visible') 'Weekly countdown missing after expiry'
+    $script:resetPrefs=$originalPrefs;Update-ResetIndicator
     $script:controls.LeftWidthGrip.RaiseEvent([Windows.Controls.Primitives.DragStartedEventArgs]::new(0,0))
     $script:controls.LeftWidthGrip.RaiseEvent([Windows.Controls.Primitives.DragDeltaEventArgs]::new(-100,40))
     $script:controls.LeftWidthGrip.RaiseEvent([Windows.Controls.Primitives.DragCompletedEventArgs]::new(-100,40,$false))
@@ -580,7 +732,7 @@ if ($Preview) {
     Assert-UI ($window.Width -eq 240 -and $window.Height -eq 20) 'Minimum width was not clamped'
     $resetItem.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.MenuItem]::ClickEvent))
     Assert-UI ($window.Width -eq 270 -and $window.Height -eq 20 -and $script:placementMode -eq 'dock') 'Reset menu did not restore defaults'
-    Write-Output 'Widget interaction checks passed: both edge grips, fixed fonts and height, bar growth, minimum preset, panel resizing, width bounds, hover guard, reset'
+    Write-Output 'Widget interaction checks passed: read notice, time, banked, expiry, disable, both edge grips, fixed fonts and height, bar growth, minimum preset, panel resizing, width bounds, hover guard, reset'
   }
   if ($PreviewExpanded) { Set-Expanded $true }
   $visual=$window.Content
@@ -625,17 +777,19 @@ function Ensure-UsageWorker {
 Ensure-UsageWorker
 $timer=[Windows.Threading.DispatcherTimer]::new()
 $timer.Interval=[TimeSpan]::FromSeconds(1)
-$timer.Add_Tick({ Ensure-UsageWorker; Update-Usage })
+$timer.Add_Tick({ Ensure-UsageWorker; Update-Usage; Update-ResetNews; Update-ResetIndicator })
 $placementTimer=[Windows.Threading.DispatcherTimer]::new()
 $placementTimer.Interval=[TimeSpan]::FromMilliseconds(100)
 $placementTimer.Add_Tick({ Update-Owner })
 $window.Add_Closed({
-  $timer.Stop(); $placementTimer.Stop(); $enterTimer.Stop(); $leaveTimer.Stop()
+  Stop-ResetScan
+  $timer.Stop(); $moveTimer.Stop(); $placementTimer.Stop(); $enterTimer.Stop(); $leaveTimer.Stop()
   Save-DockAnchor
   if ($script:worker -and -not $script:worker.HasExited) { $script:worker.StandardInput.Close() }
   try { $script:mutex.ReleaseMutex() } catch {}
 })
 Update-Usage
+Update-ResetIndicator
 $application=[Windows.Application]::new()
 $application.ShutdownMode=[Windows.ShutdownMode]::OnMainWindowClose
 $application.MainWindow=$window

@@ -5,7 +5,7 @@ VERSION="$(/usr/bin/plutil -extract version raw -o - "$ROOT/package.json")"
 BUILD="$ROOT/build/macos"
 APP="$BUILD/ChatGPT Usage Widget.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$ROOT/dist"
-SOURCES=("$ROOT/macos/Core.swift" "$ROOT/macos/CLIClient.swift" "$ROOT/macos/App.swift")
+SOURCES=("$ROOT/macos/Core.swift" "$ROOT/macos/CLIClient.swift" "$ROOT/macos/XReset.swift" "$ROOT/macos/ResetNews.swift" "$ROOT/macos/ResetAlerts.swift" "$ROOT/macos/App.swift")
 for ARCH in arm64 x86_64; do
   xcrun swiftc -swift-version 5 -O -target "$ARCH-apple-macosx12.0" -framework AppKit -framework CoreGraphics -framework ServiceManagement "${SOURCES[@]}" -o "$BUILD/widget-$ARCH"
 done
@@ -26,6 +26,7 @@ cat > "$APP/Contents/Info.plist" <<EOF
 <key>LSUIElement</key><true/><key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 EOF
+cp "$ROOT/reset-x.js" "$APP/Contents/Resources/reset-x.js"
 cp "$ROOT/README.md" "$APP/Contents/Resources/README.md"
 "$APP/Contents/MacOS/ChatGPTUsageWidget" --icon-output "$BUILD/AppIcon.png"
 mkdir -p "$BUILD/AppIcon.iconset"

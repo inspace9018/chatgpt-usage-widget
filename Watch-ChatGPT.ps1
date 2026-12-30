@@ -64,7 +64,9 @@ $watcherMutex=[Threading.Mutex]::new($false,$watcherMutexName)
 try{$ownsWatcher=$watcherMutex.WaitOne(0)}catch [Threading.AbandonedMutexException]{$ownsWatcher=$true}
 if(-not $ownsWatcher){$watcherMutex.Dispose();exit}
 $stopEvent=[Threading.EventWaitHandle]::new($false,[Threading.EventResetMode]::ManualReset,$stopEventName)
-$stopEvent.Reset()
+[void]$stopEvent.Reset()
+$userClose=[Threading.EventWaitHandle]::new($false,[Threading.EventResetMode]::AutoReset,'Local\ChatGPTUsageWidgetUserClose')
+$wasRunning=$false
 $handled=[Collections.Generic.HashSet[long]]::new()
 $pending=$null;$retryAt=[DateTime]::MinValue
 try {
@@ -73,13 +75,22 @@ try {
   if($windows.Count -eq 0){$handled.Clear()}
   $running=Test-MutexHeld $widgetMutexName
   if($running) {
+   $handled.Clear()
    foreach($appWindow in $windows){[void]$handled.Add($appWindow.Handle)}
    if($pending){$pending.Dispose();$pending=$null}
+  }elseif($userClose.WaitOne(0)){
+   foreach($appWindow in $windows){[void]$handled.Add($appWindow.Handle)}
+   if($pending){$pending.Dispose();$pending=$null}
+  }elseif($wasRunning){
+   # An unexpected exit must not blacklist the current host window.
+   $handled.Clear()
   }elseif($pending -and $pending.HasExited) {
    $pending.Dispose();$pending=$null;$retryAt=[DateTime]::UtcNow.AddSeconds(30)
   }
+  $wasRunning=$running
   $newReady=@($windows|Where-Object {$_.Ready -and -not $handled.Contains($_.Handle)})
   if(-not $running -and -not $pending -and $newReady.Count -gt 0 -and [DateTime]::UtcNow -ge $retryAt) {
+   $retryAt=[DateTime]::UtcNow.AddSeconds(15)
    try {
     $arguments='-NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File "'+$widgetScript+'"'
     $pending=Start-Process -FilePath (Join-Path $PSHOME 'powershell.exe') -ArgumentList $arguments -WindowStyle Hidden -PassThru
@@ -89,5 +100,5 @@ try {
  }
 }finally {
  if($pending){$pending.Dispose()}
- $stopEvent.Dispose();$watcherMutex.ReleaseMutex();$watcherMutex.Dispose()
+ $userClose.Dispose();$stopEvent.Dispose();$watcherMutex.ReleaseMutex();$watcherMutex.Dispose()
 }

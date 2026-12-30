@@ -1,10 +1,10 @@
 {
   "name": "chatgpt-usage-widget",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "A compact Windows and macOS companion for ChatGPT Work and Codex usage.",
   "scripts": {
-    "test": "node tests/usage-chart.test.cjs && node tests/usage-reader.test.cjs",
+    "test": "node tests/usage-chart.test.cjs && node tests/usage-reader.test.cjs && node tests/reset-x.test.cjs && node tests/reset-history.test.cjs",
     "test:placement": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests/placement.test.ps1",
     "test:widget": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests/widget-ui.test.ps1"
   }

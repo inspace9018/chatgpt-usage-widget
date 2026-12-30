@@ -1,4 +1,7 @@
 # Local account usage and window preferences
+/reset-alerts.json*
+/reset-cache.json*
+/reset-scan.json*
 /usage-state.json*
 /usage-history.json*
 /widget-settings.json*

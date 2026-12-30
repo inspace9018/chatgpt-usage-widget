@@ -14,7 +14,7 @@ static class Launcher {
         try {
             string root=AppDomain.CurrentDomain.BaseDirectory;
             string runtime=Path.Combine(root,"runtime");
-            foreach(string file in new[]{"UsageWidget.ps1","usage-reader.cjs","codex-runtime.cjs","runtime\\node.exe"})
+            foreach(string file in new[]{"UsageWidget.ps1","ResetAlerts.ps1","reset-x.js","reset-scan.cjs","UsageChart.ps1","WidgetPlacement.cs","usage-chart.cjs","Install-Autostart.ps1","Watch-ChatGPT.ps1","usage-reader.cjs","codex-runtime.cjs","runtime\\node.exe"})
                 if(!File.Exists(Path.Combine(root,file)))throw new FileNotFoundException("앱 파일이 없습니다. ZIP 전체를 풀거나 설치 프로그램으로 다시 설치해 주세요.",file);
             string mode=args.Length>0?args[0]:"";
             if(mode=="--self-test"){Console.WriteLine("Windows package files verified");return 0;}
